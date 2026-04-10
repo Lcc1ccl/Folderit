@@ -63,11 +63,14 @@ public final class DialogDetector: DialogDetecting {
 
     private func poll() {
         let frontmostApp = frontAppMonitor.currentApp
-        let candidate = snapshotProvider
+        let candidate = Self.stabilized(
+            candidate: snapshotProvider
             .snapshots(frontmostPID: frontmostApp?.processID)
             .sorted(by: Self.sortSnapshots)
             .compactMap { inspector.inspect(snapshot: $0, frontmostApp: frontmostApp) }
-            .first
+            .first,
+            previous: currentDialog
+        )
 
         if let fastPollingDeadline, Date() > fastPollingDeadline, activePollingInterval != 0.5 {
             self.fastPollingDeadline = nil
@@ -103,5 +106,21 @@ public final class DialogDetector: DialogDetecting {
             return lhs.bounds.minY < rhs.bounds.minY
         }
         return lhs.bounds.width * lhs.bounds.height > rhs.bounds.width * rhs.bounds.height
+    }
+
+    static func stabilized(candidate: DialogContext?, previous: DialogContext?) -> DialogContext? {
+        guard let candidate else { return nil }
+        guard let previous, previous.id == candidate.id else { return candidate }
+
+        return DialogContext(
+            id: candidate.id,
+            ownerPID: candidate.ownerPID,
+            windowID: candidate.windowID,
+            frame: candidate.frame,
+            kind: candidate.kind,
+            appBundleID: candidate.appBundleID,
+            createdAt: previous.createdAt,
+            title: candidate.title
+        )
     }
 }

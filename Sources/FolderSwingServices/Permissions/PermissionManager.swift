@@ -20,7 +20,7 @@ public struct FinderAutomationPermissionChecker: AutomationPermissionChecking {
         return status == noErr
     }
 
-    private static func makeFinderTargetDescriptor() -> AEAddressDesc? {
+    static func makeFinderTargetDescriptor() -> AEAddressDesc? {
         let bundleIDData = Data("com.apple.finder".utf8)
         var descriptor = AEAddressDesc()
         let status: OSStatus = bundleIDData.withUnsafeBytes { bytes in
@@ -71,7 +71,18 @@ public final class PermissionManager: PermissionManaging {
 
     @MainActor
     public func requestAccessibilityPrompt() {
-        _ = AXIsProcessTrusted()
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+    }
+
+    @MainActor
+    public func requestAutomationPrompt() {
+        guard var target = FinderAutomationPermissionChecker.makeFinderTargetDescriptor() else {
+            return
+        }
+
+        defer { AEDisposeDesc(&target) }
+        _ = AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, true)
     }
 
     public func canUseAutomation() -> Bool {

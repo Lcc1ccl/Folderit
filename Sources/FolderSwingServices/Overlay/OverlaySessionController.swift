@@ -61,4 +61,11 @@ public final class OverlaySessionController {
 
         return flowState
     }
+
+    public func hideOverlay() {
+        guard isOverlayVisible else { return }
+        overlayController.hide()
+        isOverlayVisible = false
+        onRecommendationCountChanged(0)
+    }
 }

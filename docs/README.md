@@ -1,67 +1,153 @@
-# FolderSwing Workspace Bootstrap Notes
+# FolderSwing
 
-## Current workspace state
+FolderSwing 是一个 macOS 14+ 的 Menu Bar 工具。
 
-Checked on 2026-04-10 (Asia/Shanghai):
+当标准 Open / Save / Choose Directory dialog 出现时，它会：
 
-- `/Users/lcc/OPC/07_FolderSwing` is **not** a git repository.
-- The workspace contains `.omx/` runtime state, the source design document `folder_swing_技术设计文档（codex交付版）.md`, and an initial SwiftPM scaffold (`Package.swift`, `Sources/FolderSwingApp`, `Sources/FolderSwingDomain`, `Sources/FolderSwingServices`).
-- The initial scaffold exists, but `swift build` does not pass yet, so source implementation and verification work should use the documented checklist plus current build-error evidence.
+1. 检测目标 dialog
+2. 在 dialog 下方显示 non-activating overlay
+3. 给出 Finder Context / Favorites / Recents 推荐目录
+4. 允许点击推荐项，把目标目录应用到当前 dialog
 
-## Purpose of this docs lane
+## 当前版本范围
 
-This lane is intentionally limited to documentation and support artifacts so it does not overlap with source scaffolding work.
+本仓库当前交付的是 **P0 可运行验收版**：
 
-This docs lane provides:
+- ✅ Menu Bar app 可启动
+- ✅ 标准 dialog 检测
+- ✅ 真实 overlay panel 显示 / 更新 / 隐藏
+- ✅ Finder 当前目录读取（需 Finder Automation）
+- ✅ Favorites / Recents 持久化
+- ✅ 点击 overlay 项执行目录跳转
+- ✅ 失败安全降级
+- ✅ 权限引导菜单
 
-1. repo bootstrap guidance
-2. explicit P0 non-goals
-3. a verification checklist for later implementation/validation lanes
-4. a known-issues snapshot for current blockers
+明确不做：
 
-## Recommended repo bootstrap order
+- 全局搜索
+- Finder 主窗口首字符接管
+- 自绘 / 非标准 picker 适配
+- 复杂设置页
+- 云同步 / 团队能力
 
-1. Initialize a git repository at the workspace root.
-2. Create the top-level project structure described in the design doc:
-   - `App/`
-   - `Domain/`
-   - `Services/`
-   - `UI/`
-   - `docs/`
-   - optional `Tests/`
-3. Add the first README that states:
-   - P0-only scope
-   - macOS 14+ target
-   - Menu Bar app + non-activating overlay architecture
-   - Accessibility + Finder Automation permissions dependency
-4. Add source scaffolding only after the contract-freeze types are agreed and placed in stable paths.
-5. Keep system-coupled APIs in service/adapter files instead of app/domain files.
+## 运行方式
 
-## Initial file-boundary guidance
+### 方式 1：SwiftPM
 
-To reduce merge conflict risk during early parallel work:
+```bash
+swift run FolderSwingApp
+```
 
-- **Docs/support lane**: only `docs/**` and README-style files
-- **Source scaffolding lane**: project tree creation, package/xcode scaffolding, empty source shells
-- **Implementation lanes**: only after scaffolding and contract-freeze placement are stable
+### 方式 2：Xcode
 
-## Required references before implementation
+Xcode 可直接打开 Swift Package：
 
-- `folder_swing_技术设计文档（codex交付版）.md`
-- `docs/P0_NON_GOALS.md`
+```bash
+open Package.swift
+```
+
+然后运行 `FolderSwingApp` executable target。
+
+## 必要权限
+
+### 1. Accessibility
+
+用途：
+
+- 检测标准文件对话框
+- 向目标 dialog 注入目录跳转输入
+
+### 2. Finder Automation / Apple Events
+
+用途：
+
+- 读取 Finder 当前浏览目录，作为默认推荐
+
+### 降级行为
+
+- 缺 Accessibility：核心能力不可用，只显示权限引导
+- 缺 Finder Automation：overlay 仍可运行，但 Finder 默认推荐不可用，仅使用 Favorites / Recents
+
+## 首次验收建议步骤
+
+1. 启动 FolderSwing
+2. 如果弹出权限请求，允许：
+   - Accessibility
+   - Finder Automation
+3. 若未自动生效，点击菜单栏中的：
+   - `Refresh Permissions`
+   - 或 `Permission Guide`
+   - 若只想先验收 overlay 外观，可点击 `Preview Overlay`
+4. 打开一个支持 App 的标准文件对话框
+5. 验证 overlay 出现并点击推荐目录
+
+## 当前承诺支持的 App
+
+- Safari
+- Chrome
+- Notes
+- TextEdit
+- Obsidian
+
+这版优先面向这些 App 的标准 dialog 做验收，不承诺非标准 picker。
+
+## 目录跳转策略
+
+当前实现使用保守 fallback：
+
+1. 向目标 dialog 发送 `⌘⇧G`
+2. 输入目标目录路径
+3. 连续发送 Return，完成切换/确认
+
+这条链路优先覆盖标准系统 dialog。
+
+## 验收重点
+
+请重点确认：
+
+- overlay 不抢主焦点
+- overlay 跟随 dialog 位置变化
+- dialog 关闭后 overlay 立即消失
+- 点击目录后 dialog 成功切到对应路径
+- apply 成功后 Recents 更新
+- pin/unpin Favorites 可用
+
+更细的检查项见：
+
+- `Tests/Manual/RegressionChecklist.md`
 - `docs/VERIFICATION_CHECKLIST.md`
-- `docs/KNOWN_ISSUES.md`
 
-## Immediate next steps once source work begins
+## 当前限制
 
-1. Freeze the core P0 contract types in stable source files.
-2. Bootstrap a minimal buildable macOS app shell.
-3. Add permission, detection, overlay, finder-context, and transfer boundaries without implementing P1/P2 behavior.
-4. Run a first end-to-end verification pass only after a buildable repo exists.
+- 键盘 Enter / Esc 交互依赖 overlay 至少接收一次交互后更稳定；鼠标点击是当前最稳主路径
+- Path apply 目前基于标准 dialog 的 `Go to Folder` fallback，不保证所有第三方自定义文件选择器可用
+- Finder Automation 若被系统拒绝，需要用户到系统设置中手动开启
 
+## 运行产物
 
-## Worker handoff order
+本版本核心运行链路位于：
 
-- worker-1: create repo/project scaffolding
-- worker-2: use `docs/VERIFICATION_CHECKLIST.md` after scaffold exists
-- worker-3: maintain docs/support artifacts until source tree is real
+- `Sources/FolderSwingApp/App/Boot/AppBootstrap.swift`
+- `Sources/FolderSwingServices/Overlay/PanelOverlayController.swift`
+- `Sources/FolderSwingServices/PathTransfer/PathTransferService.swift`
+- `Sources/FolderSwingServices/DialogDetection/*`
+- `Sources/FolderSwingServices/FinderContext/*`
+
+## 验证状态
+
+当前仓库内自动验证：
+
+- `swift build` ✅
+- `swift test` ✅
+
+手工验收清单已提供，但本地自动化环境是否已授予 TCC 权限取决于运行机器。
+
+### 预览模式
+
+如果当前机器尚未授予权限，也可以先验证 overlay UI：
+
+```bash
+FOLDERSWING_PREVIEW_OVERLAY=1 swift run FolderSwingApp
+```
+
+或者直接从菜单栏点击 `Preview Overlay`。

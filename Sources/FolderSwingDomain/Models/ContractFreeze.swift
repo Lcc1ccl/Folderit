@@ -63,10 +63,6 @@ public struct OverlayEligibility: Codable, Equatable, Sendable {
             return OverlayEligibility(status: .degraded, permissionState: permissionState, reason: .unsupportedDialog)
         }
 
-        guard permissionState.automationGranted else {
-            return OverlayEligibility(status: .degraded, permissionState: permissionState, reason: .permissionsMissing)
-        }
-
         return OverlayEligibility(status: .eligible, permissionState: permissionState)
     }
 }

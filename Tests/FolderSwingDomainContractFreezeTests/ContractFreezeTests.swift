@@ -30,20 +30,23 @@ struct ContractFreezeTests {
         #expect(missingAccessibility.reason == .permissionsMissing)
     }
 
-    @Test("OverlayEligibility degrades unsupported or automation-missing cases")
+    @Test("OverlayEligibility degrades unsupported dialogs")
     func overlayEligibilityDegradedCases() {
         let unsupported = OverlayEligibility.evaluate(permissionState: .allGranted, dialog: makeDialog(kind: .unknown))
         #expect(unsupported.status == .degraded)
         #expect(unsupported.reason == .unsupportedDialog)
-
-        let automationMissing = OverlayEligibility.evaluate(permissionState: .automationMissing, dialog: makeDialog(kind: .savePanel))
-        #expect(automationMissing.status == .degraded)
-        #expect(automationMissing.reason == .permissionsMissing)
     }
 
     @Test("OverlayEligibility is eligible when permissions and dialog are supported")
     func overlayEligibilityEligibleCase() {
         let eligibility = OverlayEligibility.evaluate(permissionState: .allGranted, dialog: makeDialog(kind: .chooseDirectory))
+        #expect(eligibility.status == .eligible)
+        #expect(eligibility.reason == nil)
+    }
+
+    @Test("OverlayEligibility still allows overlay when automation is missing")
+    func overlayEligibilityAllowsAutomationMissing() {
+        let eligibility = OverlayEligibility.evaluate(permissionState: .automationMissing, dialog: makeDialog(kind: .savePanel))
         #expect(eligibility.status == .eligible)
         #expect(eligibility.reason == nil)
     }
