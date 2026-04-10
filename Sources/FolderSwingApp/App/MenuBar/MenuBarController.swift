@@ -12,6 +12,7 @@ final class MenuBarController: NSObject {
   private(set) var recommendedItemCount = 0
   var onRefreshPermissions: (() -> Void)?
   var onOpenPermissionGuide: (() -> Void)?
+  var onRevealManagedApp: (() -> Void)?
   var onPreviewOverlay: (() -> Void)?
 
   init(statusItemPresentation: MenuBarStatusItemPresentation = .default) {
@@ -57,6 +58,11 @@ final class MenuBarController: NSObject {
       title: "Permission Guide", action: #selector(openPermissionGuide), keyEquivalent: "")
     permissionGuideItem.target = self
     menu.addItem(permissionGuideItem)
+
+    let revealManagedAppItem = NSMenuItem(
+      title: "Reveal FolderSwing.app", action: #selector(revealManagedApp), keyEquivalent: "")
+    revealManagedAppItem.target = self
+    menu.addItem(revealManagedAppItem)
 
     let previewOverlayItem = NSMenuItem(
       title: "Preview Overlay", action: #selector(previewOverlay), keyEquivalent: "p")
@@ -117,6 +123,11 @@ final class MenuBarController: NSObject {
   @objc
   private func openPermissionGuide() {
     onOpenPermissionGuide?()
+  }
+
+  @objc
+  private func revealManagedApp() {
+    onRevealManagedApp?()
   }
 
   @objc

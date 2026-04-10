@@ -57,6 +57,9 @@ final class AppBootstrap {
         menuBarController.onOpenPermissionGuide = { [weak self] in
             self?.showPermissionGuide()
         }
+        menuBarController.onRevealManagedApp = {
+            AppRuntimeIdentity.revealStableAppBundleInFinder()
+        }
         menuBarController.onPreviewOverlay = { [weak self] in
             self?.previewOverlay()
         }
