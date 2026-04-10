@@ -8,6 +8,7 @@ final class AppBootstrap {
     private let permissionManager = PermissionManager()
     private let frontAppMonitor = FrontAppMonitor()
     private let finderContextService = FinderContextService(provider: NullFinderContextProvider())
+    private let overlayController = NoOpOverlayController()
     private lazy var favoritesStore = FavoritesStore(fileURL: storageDirectory.appendingPathComponent("favorites.json"))
     private lazy var recentsStore = RecentsStore(fileURL: storageDirectory.appendingPathComponent("recents.json"))
     private lazy var getRecommendedItemsUseCase = GetRecommendedItemsUseCase(
@@ -23,6 +24,15 @@ final class AppBootstrap {
     )
     private let menuBarController = MenuBarController()
     private let storageDirectory = AppBootstrap.makeStorageDirectoryURL()
+    private lazy var overlaySessionController = OverlaySessionController(
+        overlayController: overlayController,
+        loadRecommendedItems: { [getRecommendedItemsUseCase] includeFinderContext in
+            await getRecommendedItemsUseCase.execute(includeFinderContext: includeFinderContext)
+        },
+        onRecommendationCountChanged: { [menuBarController] count in
+            menuBarController.updateRecommendedItemCount(count)
+        }
+    )
 
     private var permissionState: PermissionState = .bothMissing
     private var flowState = DialogFlowState()
@@ -67,33 +77,22 @@ final class AppBootstrap {
     }
 
     private func handleDialogChange(_ dialog: DialogContext?) {
-        if let dialog {
-            flowState = flowState.reducing(.dialogDetected, reason: dialog.kind.rawValue)
-            let eligibility = OverlayEligibility.evaluate(permissionState: permissionState, dialog: dialog)
-            switch eligibility.status {
-            case .eligible:
-                flowState = flowState.reducing(.eligibilityConfirmed, reason: nil)
-            case .degraded, .blocked:
-                flowState = flowState.reducing(.degraded, reason: eligibility.reason?.rawValue)
-            }
+        Task { [weak self] in
+            guard let self else { return }
 
-            Task { [weak self] in
-                guard let self else { return }
-                let items = await getRecommendedItemsUseCase.execute(includeFinderContext: permissionState.automationGranted)
-                menuBarController.updateRecommendedItemCount(items.count)
+            let previousCount = menuBarController.recommendedItemCount
+            let updatedFlowState = await overlaySessionController.handle(dialog: dialog, permissionState: permissionState)
+            flowState = updatedFlowState
+            menuBarController.updateDialogState(updatedFlowState.stage.rawValue)
+
+            if menuBarController.recommendedItemCount != previousCount {
                 await logger.record(.info, "recommended_items_refreshed", metadata: [
-                    "count": "\(items.count)",
+                    "count": "\(menuBarController.recommendedItemCount)",
                     "automationGranted": "\(permissionState.automationGranted)",
                 ])
             }
-        } else {
-            flowState = flowState.reducing(.dialogDismissed, reason: nil)
-            menuBarController.updateRecommendedItemCount(0)
-        }
 
-        menuBarController.updateDialogState(flowState.stage.rawValue)
-        Task {
-            await logger.record(.info, "flow_state_changed", metadata: ["stage": flowState.stage.rawValue])
+            await logger.record(.info, "flow_state_changed", metadata: ["stage": updatedFlowState.stage.rawValue])
         }
     }
 

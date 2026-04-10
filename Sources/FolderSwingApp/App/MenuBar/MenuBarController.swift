@@ -7,6 +7,7 @@ final class MenuBarController {
     private weak var permissionMenuItem: NSMenuItem?
     private weak var dialogMenuItem: NSMenuItem?
     private weak var recommendationMenuItem: NSMenuItem?
+    private(set) var recommendedItemCount = 0
 
     func installMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -45,6 +46,7 @@ final class MenuBarController {
     }
 
     func updateRecommendedItemCount(_ count: Int) {
+        recommendedItemCount = count
         recommendationMenuItem?.title = "Recommended items: \(count)"
     }
 }
