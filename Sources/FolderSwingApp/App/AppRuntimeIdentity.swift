@@ -1,21 +1,24 @@
 import AppKit
+import FolderSwingServices
 import Foundation
 
 enum AppRuntimeIdentity {
-    private static let bundleIdentifier = "com.lcc.FolderSwing"
-    private static let appName = "FolderSwing"
     private static let relaunchFlag = "FOLDERSWING_RUNNING_FROM_STABLE_BUNDLE"
     private static let launchServicesRegisterURL = URL(
         fileURLWithPath: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
     )
 
     static func relaunchBundledAppIfNeeded() -> Bool {
-        guard ProcessInfo.processInfo.environment[relaunchFlag] != "1" else {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment[relaunchFlag] != "1" else {
             return false
         }
 
-        let mainBundle = Bundle.main
-        guard mainBundle.bundleURL.pathExtension != "app" || mainBundle.bundleIdentifier == nil else {
+        guard ManagedAppBundleDescriptor.shouldRelaunchCurrentProcess(
+            bundleURL: Bundle.main.bundleURL,
+            bundleIdentifier: Bundle.main.bundleIdentifier,
+            environment: environment
+        ) else {
             return false
         }
 
@@ -40,13 +43,16 @@ enum AppRuntimeIdentity {
         let homeApplications = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Applications", isDirectory: true)
         try FileManager.default.createDirectory(at: homeApplications, withIntermediateDirectories: true)
-        return homeApplications.appendingPathComponent("\(appName).app", isDirectory: true)
+        return ManagedAppBundleDescriptor.stableAppBundleURL()
     }
 
     private static func installBundle(at appURL: URL, executableURL: URL) throws {
         let contentsURL = appURL.appendingPathComponent("Contents", isDirectory: true)
         let macOSURL = contentsURL.appendingPathComponent("MacOS", isDirectory: true)
-        let executableBundleURL = macOSURL.appendingPathComponent("FolderSwingApp", isDirectory: false)
+        let executableBundleURL = macOSURL.appendingPathComponent(
+            ManagedAppBundleDescriptor.executableName,
+            isDirectory: false
+        )
         let infoPlistURL = contentsURL.appendingPathComponent("Info.plist", isDirectory: false)
         let fileManager = FileManager.default
 
@@ -57,20 +63,11 @@ enum AppRuntimeIdentity {
         }
         try fileManager.copyItem(at: executableURL, to: executableBundleURL)
 
-        let infoPlist: [String: Any] = [
-            "CFBundleDevelopmentRegion": "en",
-            "CFBundleDisplayName": appName,
-            "CFBundleExecutable": "FolderSwingApp",
-            "CFBundleIdentifier": bundleIdentifier,
-            "CFBundleInfoDictionaryVersion": "6.0",
-            "CFBundleName": appName,
-            "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "0.1.0",
-            "CFBundleVersion": "1",
-            "LSUIElement": true,
-            "NSAppleEventsUsageDescription": "FolderSwing needs Finder Automation permission to read Finder’s current folder as a recommendation.",
-        ]
-        let infoData = try PropertyListSerialization.data(fromPropertyList: infoPlist, format: .xml, options: 0)
+        let infoData = try PropertyListSerialization.data(
+            fromPropertyList: ManagedAppBundleDescriptor.infoPlist(),
+            format: .xml,
+            options: 0
+        )
         try infoData.write(to: infoPlistURL, options: .atomic)
     }
 
@@ -104,7 +101,13 @@ enum AppRuntimeIdentity {
     }
 
     static func stableBundleDisplayPath() -> String {
-        (try? stableAppBundleURL()).map(\.path) ?? "~/Applications/\(appName).app"
+        (try? stableAppBundleURL()).map(\.path)
+            ?? ("~/" + ManagedAppBundleDescriptor.stableBundleRelativePath)
+    }
+
+    static func revealStableAppBundleInFinder() {
+        guard let appURL = try? stableAppBundleURL() else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([appURL])
     }
 
     private static func launchBundledApp(at appURL: URL) throws {
@@ -112,7 +115,7 @@ enum AppRuntimeIdentity {
         environment[relaunchFlag] = "1"
 
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
+        configuration.activates = true
         configuration.createsNewApplicationInstance = true
         configuration.environment = environment
 

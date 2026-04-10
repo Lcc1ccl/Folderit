@@ -33,8 +33,11 @@ final class AppBootstrap {
     private let storageDirectory = AppBootstrap.makeStorageDirectoryURL()
     private lazy var overlaySessionController = OverlaySessionController(
         overlayController: overlayController,
-        loadRecommendedItems: { [getRecommendedItemsUseCase] includeFinderContext in
-            await getRecommendedItemsUseCase.execute(includeFinderContext: includeFinderContext)
+        loadRecommendedItems: { [getRecommendedItemsUseCase] dialog, includeFinderContext in
+            await getRecommendedItemsUseCase.execute(
+                dialog: dialog,
+                includeFinderContext: includeFinderContext
+            )
         },
         onRecommendationCountChanged: { [menuBarController] count in
             menuBarController.updateRecommendedItemCount(count)
@@ -217,6 +220,7 @@ final class AppBootstrap {
                 """
                 \(index + 1). \(entry.promptDescription)
                    If the permission still shows as missing, open \(entry.settingsPathDescription), enable FolderSwing, then return here and choose \(entry.refreshActionTitle).
+                   If System Settings does not auto-list FolderSwing, add \(AppRuntimeIdentity.stableBundleDisplayPath()) manually from the “+” picker.
                 """
             }
             .joined(separator: "\n\n")

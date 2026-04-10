@@ -4,7 +4,7 @@ import FolderSwingDomain
 @MainActor
 public final class OverlaySessionController {
     private let overlayController: any OverlayControlling
-    private let loadRecommendedItems: @Sendable (Bool) async -> [OverlayItem]
+    private let loadRecommendedItems: @Sendable (DialogContext, Bool) async -> [OverlayItem]
     private let onRecommendationCountChanged: @MainActor (Int) -> Void
 
     private var isOverlayVisible = false
@@ -12,7 +12,7 @@ public final class OverlaySessionController {
 
     public init(
         overlayController: any OverlayControlling,
-        loadRecommendedItems: @escaping @Sendable (Bool) async -> [OverlayItem],
+        loadRecommendedItems: @escaping @Sendable (DialogContext, Bool) async -> [OverlayItem],
         onRecommendationCountChanged: @escaping @MainActor (Int) -> Void
     ) {
         self.overlayController = overlayController
@@ -30,7 +30,7 @@ public final class OverlaySessionController {
             case .eligible:
                 flowState = flowState.reducing(.eligibilityConfirmed, reason: nil)
 
-                let items = await loadRecommendedItems(permissionState.automationGranted)
+                let items = await loadRecommendedItems(dialog, permissionState.automationGranted)
                 onRecommendationCountChanged(items.count)
 
                 if isOverlayVisible {

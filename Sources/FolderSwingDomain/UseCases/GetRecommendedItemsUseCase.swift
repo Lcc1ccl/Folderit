@@ -15,12 +15,16 @@ public struct GetRecommendedItemsUseCase: Sendable {
         self.recentsRepository = recentsRepository
     }
 
-    public func execute(includeFinderContext: Bool = true, recentsLimit: Int = 20) async -> [OverlayItem] {
+    public func execute(
+        dialog: DialogContext? = nil,
+        includeFinderContext: Bool = true,
+        recentsLimit: Int = 20
+    ) async -> [OverlayItem] {
         async let finderContextsTask: [FinderContextItem] = includeFinderContext ? finderContextService.refreshCurrentContext() : []
         async let favoritesTask = favoritesRepository.fetchAll()
         async let recentsTask = recentsRepository.fetchAll(limit: recentsLimit)
 
-        let finderContexts = await finderContextsTask
+        let finderContexts = prioritizedFinderContexts(await finderContextsTask, dialog: dialog)
         let favorites = await favoritesTask.sorted { $0.orderIndex < $1.orderIndex }
         let recents = await recentsTask.sorted { $0.lastUsedAt > $1.lastUsedAt }
 
@@ -73,6 +77,24 @@ public struct GetRecommendedItemsUseCase: Sendable {
         }
 
         return result
+    }
+
+    private func prioritizedFinderContexts(_ items: [FinderContextItem], dialog: DialogContext?) -> [FinderContextItem] {
+        guard let dialog else { return items }
+
+        let dialogWindowKey = String(dialog.windowID)
+        let matchingItems = items.filter { $0.sourceWindowKey == dialogWindowKey }
+
+        if !matchingItems.isEmpty {
+            let remainingItems = items.filter { $0.sourceWindowKey != dialogWindowKey }
+            return matchingItems + remainingItems
+        }
+
+        if dialog.appBundleID == "com.apple.finder" {
+            return []
+        }
+
+        return items
     }
 
     private func appendIfNeeded(_ item: OverlayItem, seen: inout Set<String>, result: inout [OverlayItem]) {

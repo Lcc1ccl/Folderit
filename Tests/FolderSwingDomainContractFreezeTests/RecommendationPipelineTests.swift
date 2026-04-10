@@ -56,6 +56,79 @@ struct RecommendationPipelineTests {
         #expect(items[3].title == "Archive")
     }
 
+    @Test("Finder-owned dialogs suppress unmatched Finder windows to avoid misleading defaults")
+    func finderOwnedDialogsSuppressUnmatchedFinderContext() async {
+        let finderService = StubFinderContextService(items: [
+            FinderContextItem(
+                title: "Downloads",
+                path: "/Users/lcc/Downloads",
+                activatedAt: Date(timeIntervalSince1970: 30),
+                sourceWindowKey: "finder-window-1"
+            )
+        ])
+        let favorites = InMemoryFavoritesRepository(items: [
+            FavoriteItem(aliasName: "Projects", path: "/Users/lcc/Projects", orderIndex: 0)
+        ])
+        let recents = InMemoryRecentsRepository(items: [
+            RecentItem(path: "/Users/lcc/Archive", title: "Archive", lastUsedAt: Date(timeIntervalSince1970: 10), useCount: 1, sourceType: .manual)
+        ])
+        let useCase = GetRecommendedItemsUseCase(
+            finderContextService: finderService,
+            favoritesRepository: favorites,
+            recentsRepository: recents
+        )
+        let dialog = DialogContext(
+            id: "dialog-1",
+            ownerPID: 10,
+            windowID: 42,
+            frame: .zero,
+            kind: .openPanel,
+            appBundleID: "com.apple.finder"
+        )
+
+        let items = await useCase.execute(dialog: dialog)
+
+        #expect(items.map(\.path) == ["/Users/lcc/Projects", "/Users/lcc/Archive"])
+        #expect(items.first?.kind == .favorite)
+        #expect(items.first?.isDefault == false)
+    }
+
+    @Test("Dialog-matching Finder window is promoted ahead of unrelated Finder context")
+    func matchingFinderWindowIsPromoted() async {
+        let finderService = StubFinderContextService(items: [
+            FinderContextItem(
+                title: "Downloads",
+                path: "/Users/lcc/Downloads",
+                activatedAt: Date(timeIntervalSince1970: 20),
+                sourceWindowKey: "9"
+            ),
+            FinderContextItem(
+                title: "Workspace",
+                path: "/Users/lcc/Workspace",
+                activatedAt: Date(timeIntervalSince1970: 10),
+                sourceWindowKey: "17"
+            ),
+        ])
+        let useCase = GetRecommendedItemsUseCase(
+            finderContextService: finderService,
+            favoritesRepository: InMemoryFavoritesRepository(items: []),
+            recentsRepository: InMemoryRecentsRepository(items: [])
+        )
+        let dialog = DialogContext(
+            id: "dialog-2",
+            ownerPID: 20,
+            windowID: 17,
+            frame: .zero,
+            kind: .openPanel,
+            appBundleID: "com.apple.TextEdit"
+        )
+
+        let items = await useCase.execute(dialog: dialog)
+
+        #expect(items.map(\.path) == ["/Users/lcc/Workspace", "/Users/lcc/Downloads"])
+        #expect(items.first?.isDefault == true)
+    }
+
     @Test("Favorites store persists add and remove with order preserved")
     func favoritesStorePersistsCrud() async throws {
         let url = try makeTemporaryFileURL(named: "favorites.json")

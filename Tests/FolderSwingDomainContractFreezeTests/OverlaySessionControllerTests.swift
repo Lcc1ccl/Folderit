@@ -16,7 +16,8 @@ struct OverlaySessionControllerTests {
         let counts = IntRecorder()
         let controller = OverlaySessionController(
             overlayController: overlay,
-            loadRecommendedItems: { includeFinderContext in
+            loadRecommendedItems: { dialog, includeFinderContext in
+                #expect(dialog.id == "dialog-1")
                 await finderArgs.record(includeFinderContext)
                 return items
             },
@@ -47,7 +48,7 @@ struct OverlaySessionControllerTests {
         let sequence = OverlayItemSequence(values: [firstItems, secondItems])
         let controller = OverlaySessionController(
             overlayController: overlay,
-            loadRecommendedItems: { _ in
+            loadRecommendedItems: { _, _ in
                 await sequence.next()
             },
             onRecommendationCountChanged: { _ in }
@@ -68,7 +69,7 @@ struct OverlaySessionControllerTests {
         let counts = IntRecorder()
         let controller = OverlaySessionController(
             overlayController: overlay,
-            loadRecommendedItems: { _ in
+            loadRecommendedItems: { _, _ in
                 [OverlayItem(id: "recent:/tmp", title: "Temp", subtitle: "/tmp", path: "/tmp", kind: .recent, isDefault: false)]
             },
             onRecommendationCountChanged: { count in
