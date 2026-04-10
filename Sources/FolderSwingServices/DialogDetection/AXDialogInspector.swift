@@ -28,7 +28,7 @@ public struct AXDialogInspector: AXDialogInspecting {
         let role = stringValue(attribute: kAXRoleAttribute as CFString, element: focusedWindow)
         let subrole = stringValue(attribute: kAXSubroleAttribute as CFString, element: focusedWindow)
         let title = stringValue(attribute: kAXTitleAttribute as CFString, element: focusedWindow) ?? snapshot.title
-        let frame = frameValue(for: focusedWindow) ?? snapshot.bounds
+        let frame = Self.preferredFrame(snapshotFrame: snapshot.bounds, axFrame: frameValue(for: focusedWindow))
         let kind = inferKind(title: title, role: role, subrole: subrole)
 
         guard role == kAXWindowRole as String || subrole == kAXDialogSubrole as String || kind != .unknown else {
@@ -45,6 +45,23 @@ public struct AXDialogInspector: AXDialogInspecting {
             createdAt: .now,
             title: title
         )
+    }
+
+    static func preferredFrame(snapshotFrame: CGRect, axFrame: CGRect?) -> CGRect {
+        guard let axFrame else {
+            return snapshotFrame
+        }
+
+        let originDelta = hypot(snapshotFrame.minX - axFrame.minX, snapshotFrame.minY - axFrame.minY)
+        let widthDelta = abs(snapshotFrame.width - axFrame.width)
+        let heightDelta = abs(snapshotFrame.height - axFrame.height)
+
+        let divergesMeaningfully =
+            originDelta > 24
+            || widthDelta > max(32, snapshotFrame.width * 0.15)
+            || heightDelta > max(32, snapshotFrame.height * 0.15)
+
+        return divergesMeaningfully ? snapshotFrame : axFrame
     }
 
     private func focusedWindowElement(for appElement: AXUIElement) -> AXUIElement? {

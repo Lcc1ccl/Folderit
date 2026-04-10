@@ -9,6 +9,7 @@ struct OverlayPanelInteractionPolicyTests {
 
     #expect(policy.ordersFrontRegardless)
     #expect(policy.acceptsFirstMouse)
+    #expect(policy.allowsBackgroundDragging)
     #expect(!policy.canBecomeKey)
     #expect(!policy.canBecomeMain)
   }

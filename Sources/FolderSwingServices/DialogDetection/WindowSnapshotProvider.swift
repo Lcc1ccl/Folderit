@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -31,12 +32,14 @@ public struct SystemWindowSnapshotProvider: WindowSnapshotProviding {
             return []
         }
 
+        let desktopFrame = Self.desktopFrame()
+
         return infoList.compactMap { entry in
             guard let ownerPID = entry[kCGWindowOwnerPID as String] as? NSNumber,
                   frontmostPID == nil || ownerPID.int32Value == frontmostPID,
                   let windowID = entry[kCGWindowNumber as String] as? NSNumber,
                   let boundsDictionary = entry[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: boundsDictionary)
+                  let quartzBounds = CGRect(dictionaryRepresentation: boundsDictionary)
             else {
                 return nil
             }
@@ -44,6 +47,7 @@ public struct SystemWindowSnapshotProvider: WindowSnapshotProviding {
             let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             let title = entry[kCGWindowName as String] as? String
             let isOnScreen = (entry[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? true
+            let bounds = Self.appKitBounds(fromQuartzBounds: quartzBounds, desktopFrame: desktopFrame)
 
             return WindowSnapshot(
                 windowID: CGWindowID(windowID.uint32Value),
@@ -53,6 +57,25 @@ public struct SystemWindowSnapshotProvider: WindowSnapshotProviding {
                 layer: layer,
                 isOnScreen: isOnScreen
             )
+        }
+    }
+
+    static func appKitBounds(fromQuartzBounds bounds: CGRect, desktopFrame: CGRect) -> CGRect {
+        guard !desktopFrame.isNull else {
+            return bounds
+        }
+
+        return CGRect(
+            x: bounds.origin.x,
+            y: desktopFrame.maxY - bounds.origin.y - bounds.height,
+            width: bounds.width,
+            height: bounds.height
+        )
+    }
+
+    private static func desktopFrame() -> CGRect {
+        NSScreen.screens.reduce(into: CGRect.null) { partialResult, screen in
+            partialResult = partialResult.union(screen.frame)
         }
     }
 }

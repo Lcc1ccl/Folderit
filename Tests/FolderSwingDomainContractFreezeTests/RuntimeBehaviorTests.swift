@@ -31,6 +31,32 @@ struct RuntimeBehaviorTests {
     #expect(frame.origin.y == 398)
   }
 
+  @Test("Window snapshots convert Quartz top-left coordinates into AppKit bottom-left coordinates")
+  func windowSnapshotCoordinatesConvertToAppKitSpace() {
+    let converted = SystemWindowSnapshotProvider.appKitBounds(
+      fromQuartzBounds: CGRect(x: 120, y: 100, width: 300, height: 200),
+      desktopFrame: CGRect(x: 0, y: 0, width: 1440, height: 900)
+    )
+
+    #expect(converted.origin.x == 120)
+    #expect(converted.origin.y == 600)
+    #expect(converted.width == 300)
+    #expect(converted.height == 200)
+  }
+
+  @Test("Dialog inspector prefers snapshot geometry when AX focused window diverges")
+  func dialogInspectorPrefersSnapshotGeometryWhenAXFrameIsMismatched() {
+    let preferred = AXDialogInspector.preferredFrame(
+      snapshotFrame: CGRect(x: 240, y: 320, width: 680, height: 420),
+      axFrame: CGRect(x: 120, y: 120, width: 1280, height: 900)
+    )
+
+    #expect(preferred.origin.x == 240)
+    #expect(preferred.origin.y == 320)
+    #expect(preferred.width == 680)
+    #expect(preferred.height == 420)
+  }
+
   @Test("OverlayLayoutEngine right-aligns to the dialog when leading alignment would overflow")
   func overlayLayoutRightAlignsBeforeClamping() {
     let frame = OverlayLayoutEngine.frame(

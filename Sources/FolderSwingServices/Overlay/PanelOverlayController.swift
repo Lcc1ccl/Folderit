@@ -19,7 +19,8 @@ public final class PanelOverlayController: NSObject, OverlayControlling {
     self.viewModel = viewModel
     self.hostingView = OverlayHostingView(
       rootView: OverlayRootView(viewModel: viewModel),
-      acceptsFirstMouseWithoutActivation: interactionPolicy.acceptsFirstMouse
+      acceptsFirstMouseWithoutActivation: interactionPolicy.acceptsFirstMouse,
+      allowsBackgroundDragging: interactionPolicy.allowsBackgroundDragging
     )
     self.panel = OverlayPanelWindow(
       contentRect: CGRect(x: 0, y: 0, width: 360, height: 160),
@@ -42,6 +43,8 @@ public final class PanelOverlayController: NSObject, OverlayControlling {
     panel.isFloatingPanel = true
     panel.becomesKeyOnlyIfNeeded = interactionPolicy.canBecomeKey
     panel.hidesOnDeactivate = false
+    panel.isMovable = interactionPolicy.allowsBackgroundDragging
+    panel.isMovableByWindowBackground = interactionPolicy.allowsBackgroundDragging
     panel.level = .statusBar
     panel.backgroundColor = .clear
     panel.isOpaque = false
@@ -245,15 +248,17 @@ private final class OverlayPanelWindow: NSPanel {
 @MainActor
 private final class OverlayHostingView<Content: View>: NSHostingView<Content> {
   private let acceptsFirstMouseWithoutActivation: Bool
+  private let allowsBackgroundDragging: Bool
 
-  init(rootView: Content, acceptsFirstMouseWithoutActivation: Bool) {
+  init(rootView: Content, acceptsFirstMouseWithoutActivation: Bool, allowsBackgroundDragging: Bool) {
     self.acceptsFirstMouseWithoutActivation = acceptsFirstMouseWithoutActivation
+    self.allowsBackgroundDragging = allowsBackgroundDragging
     super.init(rootView: rootView)
   }
 
   @available(*, unavailable)
   required init(rootView: Content) {
-    fatalError("Use init(rootView:acceptsFirstMouseWithoutActivation:)")
+    fatalError("Use init(rootView:acceptsFirstMouseWithoutActivation:allowsBackgroundDragging:)")
   }
 
   @available(*, unavailable)
@@ -264,6 +269,8 @@ private final class OverlayHostingView<Content: View>: NSHostingView<Content> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
     acceptsFirstMouseWithoutActivation
   }
+
+  override var mouseDownCanMoveWindow: Bool { allowsBackgroundDragging }
 }
 
 @MainActor

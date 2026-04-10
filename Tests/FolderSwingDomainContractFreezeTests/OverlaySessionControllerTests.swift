@@ -25,10 +25,7 @@ struct OverlaySessionControllerTests {
             }
         )
 
-        let state = await controller.handle(
-            dialog: makeDialog(id: "dialog-1"),
-            permissionState: .allGranted
-        )
+        let state = await controller.handle(dialog: makeDialog(id: "dialog-1"), permissionState: .allGranted)
 
         #expect(state.stage == .eligible)
         #expect(await finderArgs.values == [true])
@@ -88,6 +85,7 @@ struct OverlaySessionControllerTests {
         #expect(!overlay.snapshot.isVisible)
         #expect(overlay.snapshot.dialog == nil)
     }
+
 }
 
 @MainActor
