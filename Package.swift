@@ -31,7 +31,10 @@ let package = Package(
         ),
         .testTarget(
             name: "FolderSwingDomainContractFreezeTests",
-            dependencies: ["FolderSwingDomain"],
+            dependencies: [
+                "FolderSwingDomain",
+                "FolderSwingServices",
+            ],
             path: "Tests/FolderSwingDomainContractFreezeTests"
         ),
     ]

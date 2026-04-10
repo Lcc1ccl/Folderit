@@ -55,7 +55,9 @@ public final class DialogDetector: DialogDetecting {
         activePollingInterval = interval
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            self?.poll()
+            Task { @MainActor [weak self] in
+                self?.poll()
+            }
         }
     }
 

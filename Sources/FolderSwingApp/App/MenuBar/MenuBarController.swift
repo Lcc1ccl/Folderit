@@ -6,6 +6,7 @@ final class MenuBarController {
     private var statusItem: NSStatusItem?
     private weak var permissionMenuItem: NSMenuItem?
     private weak var dialogMenuItem: NSMenuItem?
+    private weak var recommendationMenuItem: NSMenuItem?
 
     func installMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -23,6 +24,11 @@ final class MenuBarController {
         menu.addItem(dialogItem)
         self.dialogMenuItem = dialogItem
 
+        let recommendationItem = NSMenuItem(title: "Recommended items: 0", action: nil, keyEquivalent: "")
+        recommendationItem.isEnabled = false
+        menu.addItem(recommendationItem)
+        self.recommendationMenuItem = recommendationItem
+
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit FolderSwing", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
@@ -36,5 +42,9 @@ final class MenuBarController {
 
     func updateDialogState(_ state: String) {
         dialogMenuItem?.title = "Dialog flow: \(state)"
+    }
+
+    func updateRecommendedItemCount(_ count: Int) {
+        recommendationMenuItem?.title = "Recommended items: \(count)"
     }
 }
