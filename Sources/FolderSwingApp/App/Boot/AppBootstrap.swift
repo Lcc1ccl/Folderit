@@ -104,13 +104,18 @@ final class AppBootstrap {
 
         if !permissionState.accessibilityGranted {
             permissionManager.requestAccessibilityPrompt()
-            flowState = flowState.reducing(.degraded, reason: OverlayDegradeReason.permissionsMissing.rawValue)
-            menuBarController.updateDialogState(flowState.stage.rawValue)
-            return
         }
 
         if !permissionState.automationGranted {
             permissionManager.requestAutomationPrompt()
+        }
+
+        showPermissionRecoveryGuidanceIfNeeded(for: permissionState)
+
+        if !permissionState.accessibilityGranted {
+            flowState = flowState.reducing(.degraded, reason: OverlayDegradeReason.permissionsMissing.rawValue)
+            menuBarController.updateDialogState(flowState.stage.rawValue)
+            return
         }
 
         detector.onDialogChanged = { [weak self] dialog in
@@ -191,25 +196,41 @@ final class AppBootstrap {
     }
 
     private func showPermissionGuide() {
+        let guidance = PermissionGuidanceCatalog.missingGuidance(for: permissionState)
+        presentPermissionGuidance(guidance.isEmpty ? PermissionGuidanceCatalog.allGuidance : guidance)
+    }
+
+    private func showPermissionRecoveryGuidanceIfNeeded(for state: PermissionState) {
+        let guidance = PermissionGuidanceCatalog.missingGuidance(for: state)
+        guard !guidance.isEmpty else { return }
+        presentPermissionGuidance(guidance)
+    }
+
+    private func presentPermissionGuidance(_ guidance: [PermissionGuidance]) {
+        guard !guidance.isEmpty else { return }
+
         let alert = NSAlert()
-        alert.messageText = "FolderSwing Permissions"
-        alert.informativeText = """
-        FolderSwing needs:
+        alert.messageText = guidance.count == 1 ? "FolderSwing needs \(guidance[0].kind == .accessibility ? "Accessibility" : "Finder Automation")" : "FolderSwing Permissions"
+        alert.informativeText = guidance
+            .enumerated()
+            .map { index, entry in
+                """
+                \(index + 1). \(entry.promptDescription)
+                   If the permission still shows as missing, open \(entry.settingsPathDescription), enable FolderSwing, then return here and choose \(entry.refreshActionTitle).
+                """
+            }
+            .joined(separator: "\n\n")
 
-        1. Accessibility — to detect file dialogs and send folder-jump input.
-        2. Finder Automation — to read the current Finder folder as the default recommendation.
-
-        If Finder access is missing, FolderSwing still works in reduced mode with Favorites and Recents.
-        """
-        alert.addButton(withTitle: "Open Accessibility Settings")
-        alert.addButton(withTitle: "Open Privacy Settings")
+        guidance.forEach { entry in
+            alert.addButton(withTitle: entry.settingsButtonTitle)
+        }
         alert.addButton(withTitle: "Close")
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            openSystemSettings(urlString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-        case .alertSecondButtonReturn:
-            openSystemSettings(urlString: "x-apple.systempreferences:com.apple.preference.security")
+            openSystemSettings(urlString: guidance[0].settingsURLString)
+        case .alertSecondButtonReturn where guidance.count > 1:
+            openSystemSettings(urlString: guidance[1].settingsURLString)
         default:
             break
         }

@@ -7,6 +7,76 @@ public protocol AutomationPermissionChecking: Sendable {
     func canAutomateFinder() -> Bool
 }
 
+public enum PermissionKind: String, Equatable, Sendable {
+    case accessibility
+    case automation
+}
+
+public struct PermissionGuidance: Equatable, Sendable {
+    public let kind: PermissionKind
+    public let settingsButtonTitle: String
+    public let settingsURLString: String
+    public let settingsPathDescription: String
+    public let promptDescription: String
+    public let refreshActionTitle: String
+
+    public init(
+        kind: PermissionKind,
+        settingsButtonTitle: String,
+        settingsURLString: String,
+        settingsPathDescription: String,
+        promptDescription: String,
+        refreshActionTitle: String = "Refresh Permissions"
+    ) {
+        self.kind = kind
+        self.settingsButtonTitle = settingsButtonTitle
+        self.settingsURLString = settingsURLString
+        self.settingsPathDescription = settingsPathDescription
+        self.promptDescription = promptDescription
+        self.refreshActionTitle = refreshActionTitle
+    }
+}
+
+public enum PermissionGuidanceCatalog {
+    public static func guidance(for kind: PermissionKind) -> PermissionGuidance {
+        switch kind {
+        case .accessibility:
+            PermissionGuidance(
+                kind: .accessibility,
+                settingsButtonTitle: "Open Accessibility Settings",
+                settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+                settingsPathDescription: "System Settings → Privacy & Security → Accessibility",
+                promptDescription: "FolderSwing already requested Accessibility access so it can detect dialogs and send the folder-jump shortcut."
+            )
+        case .automation:
+            PermissionGuidance(
+                kind: .automation,
+                settingsButtonTitle: "Open Privacy & Security",
+                settingsURLString: "x-apple.systempreferences:com.apple.preference.security",
+                settingsPathDescription: "System Settings → Privacy & Security → Automation",
+                promptDescription: "FolderSwing already requested Finder Automation so it can read Finder's current folder as the default recommendation."
+            )
+        }
+    }
+
+    public static func missingGuidance(for state: PermissionState) -> [PermissionGuidance] {
+        switch state {
+        case .allGranted:
+            []
+        case .accessibilityMissing:
+            [guidance(for: .accessibility)]
+        case .automationMissing:
+            [guidance(for: .automation)]
+        case .bothMissing:
+            [guidance(for: .accessibility), guidance(for: .automation)]
+        }
+    }
+
+    public static var allGuidance: [PermissionGuidance] {
+        [guidance(for: .accessibility), guidance(for: .automation)]
+    }
+}
+
 public struct FinderAutomationPermissionChecker: AutomationPermissionChecking {
     public init() {}
 
