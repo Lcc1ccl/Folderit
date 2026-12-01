@@ -1,85 +1,54 @@
-# FolderSwing Manual Regression Checklist
+# Folderit MVP Manual Acceptance Record
+
+Scope: revised MVP dated 2026-10-08. See `docs/PRD.md` and `docs/VERIFICATION_CHECKLIST.md`.
+
+Executed records: [2026-11-28 macOS acceptance](../../docs/verification/2026-11-28-mvp.md). Use the blank form below for another build.
 
 Date: __________
-Machine: __________
-macOS: __________
-Build: __________
+Machine / macOS: __________
+Build / commit: __________
+Application / version: __________
+Dialog type (Open / Save / Choose Directory): __________
+Dialog implementation (standard / custom): __________
 
-## A. Startup
+## Scenario record
 
-- [ ] `swift run FolderSwingApp` 可以启动
-- [ ] 菜单栏图标出现
-- [ ] 菜单中能看到权限状态 / dialog 状态 / recommendation count
-- [ ] `Refresh Permissions` 可点击
-- [ ] `Permission Guide` 可点击
+Record each applicable scenario separately. Use PASS, FAIL, NOT RUN, UNSUPPORTED, or NOT APPLICABLE; include a reason for the latter three.
 
-## B. Permissions
+| Scenario | Expected result | Status | Evidence / observed path |
+|---|---|---|---|
+| Finder window available | Automatic navigation without clicking a recommendation | NOT RUN | |
+| Multiple Finder windows/tabs | Last focused open directory wins | NOT RUN | |
+| Click empty search after automatic navigation | All open Finder directories appear in a separate top section, latest focus first | NOT RUN | |
+| More than five open directories | All are available by scrolling; identical paths are deduplicated | NOT RUN | |
+| First character typed | Match open-directory names/paths and start global search | NOT RUN | |
+| Matching Finder directories | Remain in a separate top section; no duplicate below | NOT RUN | |
+| Global loading or failure | Matching Finder section remains available | NOT RUN | |
+| No Finder match / clear query | Hide empty section / restore all open directories | NOT RUN | |
+| Finder window closes or changes directory | Update entries without changing query or navigating again | NOT RUN | |
+| Manual choice during pending automatic navigation | Late automatic apply cannot overwrite the choice | NOT RUN | |
+| Select a result | Collapse results and retain the search entry | NOT RUN | |
+| Finder in background | Context remains usable | NOT RUN | |
+| Closed Finder source | Closed window/tab is excluded | NOT RUN | |
+| Manual navigation after automatic apply | No repeated override | NOT RUN | |
+| No Finder process or usable window | Attached search input appears | NOT RUN | |
+| Directory search result | Dialog navigates to selected directory | NOT RUN | |
+| File search result in Open | Parent directory opens and file is selected | NOT RUN | |
+| Directory-only picker | File results are filtered | NOT RUN | |
+| Save navigation | Typed filename survives; no final submit | NOT RUN | |
+| Same-name search results | Parent paths distinguish results | NOT RUN | |
+| Empty / failed / stale query | Clear state; late results do not overwrite current query | NOT RUN | |
+| Missing permissions | Clear recovery; no repeated automation attempts | NOT RUN | |
+| Dialog move, close, or app switch | Overlay follows or hides; pending apply cancels | NOT RUN | |
+| Focus and Escape | Search takes focus only on interaction; host dialog is not cancelled | NOT RUN | |
+| Final confirmation | User remains responsible for Open / Save / Choose | NOT RUN | |
 
-- [ ] Accessibility 未授权时，App 给出明确引导
-- [ ] Finder Automation 未授权时，App 进入 reduced mode
-- [ ] 授权后点击 `Refresh Permissions`，状态更新正确
+## Evidence summary
 
-## C. Dialog detection
+- Build and targeted automated checks:
+- Detection / search / apply timing:
+- Runtime screenshots or logs:
+- Unsupported or untested cases:
+- Failures and follow-up:
 
-对每个 App 分别验证：
-
-### Safari
-- [ ] Open dialog detected
-- [ ] Save dialog detected（如适用）
-
-### Chrome
-- [ ] Open dialog detected
-- [ ] Save dialog detected（如适用）
-
-### Notes
-- [ ] Open / export style dialog detected（如适用）
-
-### TextEdit
-- [ ] Open dialog detected
-- [ ] Save dialog detected
-
-### Obsidian
-- [ ] Open / save style dialog detected（如适用）
-
-## D. Overlay behavior
-
-- [ ] overlay 出现在 dialog 下方或空间不足时翻到上方
-- [ ] overlay 不抢主焦点
-- [ ] dialog 移动时 overlay 跟随
-- [ ] dialog 关闭时 overlay 消失
-- [ ] 无推荐项时 empty state 合理
-
-## E. Finder Context
-
-- [ ] Finder 前台目录能被读取
-- [ ] Finder 当前目录显示为默认推荐项
-- [ ] 相同 path 不重复显示
-
-## F. Path apply
-
-至少验证以下三类：
-
-- [ ] Open panel
-- [ ] Save panel
-- [ ] Choose directory panel
-
-每类都检查：
-
-- [ ] 点击推荐项后目录成功切换
-- [ ] 失败时 overlay 保持可见并显示非阻塞错误
-- [ ] 成功后 overlay 隐藏
-- [ ] 成功后 Recents 更新
-
-## G. Favorites / Recents
-
-- [ ] 点击星标可保存 Favorites
-- [ ] 再次点击可取消 Favorites
-- [ ] Favorites 会在后续 dialog 中出现
-- [ ] Recents 顺序符合最近成功使用结果
-
-## H. Failure cases
-
-- [ ] Finder Automation 缺失时，overlay 仍显示 Favorites / Recents
-- [ ] 无效路径不会触发崩溃
-- [ ] dialog 关闭后不会残留 overlay
-- [ ] App 长时间空闲 CPU 不异常
+A single application pass does not establish cross-application compatibility. Preview and historical tests are not live acceptance evidence.

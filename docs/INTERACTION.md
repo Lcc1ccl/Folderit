@@ -1,0 +1,15 @@
+# 引导与动效
+
+打开文件面板时，用户已经在做另一件事。Folderit 的反馈要说明目录发生了什么变化，并让用户继续使用原应用。
+
+| 位置 | 交互约定 | 参考 |
+|---|---|---|
+| 首次使用 | 在权限按钮旁演示 Finder 与文件面板的关系。演示可暂停和重播，实际试用使用系统文件面板。 | [Apple 的手势设置与演示](https://support.apple.com/guide/mac-help/mh35869/mac) |
+| 菜单栏与设置 | 从菜单栏再次打开使用指南。自动跟随可以单独关闭，搜索仍可用。 | [Default Folder X 用户手册](https://www.stclairsoft.com/DefaultFolderX/guide/EN.pdf) |
+| 搜索位置 | 输入时保留选中行和所在路径。方向键切换，回车应用，Esc 退回宿主面板。 | [Raycast 文件搜索](https://manual.raycast.com/file-search) |
+| 浮窗 | 显示和展开的短过渡仅标记搜索入口与结果之间的关系。动作完成后回到紧凑搜索框。 | [CleanShot X Quick Access Overlay](https://cleanshot.com/features#quick-access-overlay) |
+| 权限与错误 | 用状态文字和操作按钮说明结果；颜色和动效提供补充反馈。开启「减弱动态效果」后，可手动翻看三张分镜。 | [Apple Human Interface Guidelines · Motion](https://developer.apple.com/design/human-interface-guidelines/motion) |
+
+视频中的指针表示用户操作。两扇窗口之间的目录切换由 Folderit 完成。演示只播放一遍，实际切换目录和收起浮窗不等待动效播放完成。
+
+[重新渲染演示](../tools/onboarding-film/README.md) · [产品交互约定](PRD.md)

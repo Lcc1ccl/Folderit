@@ -30,9 +30,9 @@ Date: 2026-04-10
 
 ## Local smoke evidence
 
-在当前本机环境中，使用预览模式启动后，`CGWindowListCopyWindowInfo` 能观测到 FolderSwing 的 overlay panel：
+在本机使用预览模式启动后，`CGWindowListCopyWindowInfo` 能观测到应用的 overlay panel：
 
-- owner: `FolderSwingApp`
+- owner: 应用自身进程
 - bounds: `360 x 230`
 - onscreen: `true`
 

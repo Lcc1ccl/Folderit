@@ -1,6 +1,8 @@
 # Known Issues
 
-## 2026-04-10 acceptance build
+当前版本的限制与实测范围见[0.3.0 使用体验验收](verification/2026-12-02-product-experience.md)和[标准面板兼容性记录](verification/2026-11-28-mvp.md)。下列条目记录旧版本行为。
+
+## 历史归档 · 2026-04-10 acceptance build
 
 ### 1. Path apply still depends on the standard `Go to Folder` fallback
 
@@ -30,17 +32,16 @@ overlay 已实现 Up/Down / Enter / Esc 处理，但在真机上最稳的主路�
 - Finder 默认推荐项不可用
 - 只能显示 Favorites / Recents
 
-### 4. App support is intentionally limited to standard dialogs
+### 4. Chrome-only live MVP still targets standard dialogs only
 
-当前承诺验收范围：
+当前目标验收范围：
 
-- Safari
 - Chrome
-- Notes
-- TextEdit
-- Obsidian
+- Open
+- Save
+- Choose Directory
 
-非标准 picker 仍可能检测不到，或 path apply 失败。
+非标准 picker 仍可能检测不到，或 path apply 失败；其他 App 也不在本轮承诺范围。
 
 ### 5. Manual acceptance still requires a real Mac with permissions granted
 

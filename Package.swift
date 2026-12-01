@@ -2,40 +2,53 @@
 import PackageDescription
 
 let package = Package(
-    name: "FolderSwing",
+    name: "Folderit",
     platforms: [
         .macOS(.v14),
     ],
     products: [
-        .library(name: "FolderSwingDomain", targets: ["FolderSwingDomain"]),
-        .library(name: "FolderSwingServices", targets: ["FolderSwingServices"]),
-        .executable(name: "FolderSwingApp", targets: ["FolderSwingApp"]),
+        .library(name: "FolderitDomain", targets: ["FolderitDomain"]),
+        .library(name: "FolderitServices", targets: ["FolderitServices"]),
+        .executable(name: "FolderitApp", targets: ["FolderitApp"]),
     ],
     targets: [
         .target(
-            name: "FolderSwingDomain",
-            path: "Sources/FolderSwingDomain"
+            name: "FolderitDomain",
+            path: "Sources/FolderitDomain"
         ),
         .target(
-            name: "FolderSwingServices",
-            dependencies: ["FolderSwingDomain"],
-            path: "Sources/FolderSwingServices"
+            name: "FolderitServices",
+            dependencies: ["FolderitDomain"],
+            path: "Sources/FolderitServices",
+            exclude: [
+                "PathTransfer/ChromeDialogPathTransferAdapter.swift",
+                "PathTransfer/AXPathApplyVerifier.swift",
+            ]
         ),
         .executableTarget(
-            name: "FolderSwingApp",
+            name: "FolderitApp",
             dependencies: [
-                "FolderSwingDomain",
-                "FolderSwingServices",
+                "FolderitDomain",
+                "FolderitServices",
             ],
-            path: "Sources/FolderSwingApp"
+            path: "Sources/FolderitApp"
         ),
         .testTarget(
-            name: "FolderSwingDomainContractFreezeTests",
+            name: "FolderitDomainContractFreezeTests",
             dependencies: [
-                "FolderSwingDomain",
-                "FolderSwingServices",
+                "FolderitDomain",
+                "FolderitServices",
             ],
-            path: "Tests/FolderSwingDomainContractFreezeTests"
+            path: "Tests/FolderitDomainContractFreezeTests"
+        ),
+        .testTarget(
+            name: "FolderitAppTests",
+            dependencies: [
+                "FolderitApp",
+                "FolderitDomain",
+                "FolderitServices",
+            ],
+            path: "Tests/FolderitAppTests"
         ),
     ]
 )

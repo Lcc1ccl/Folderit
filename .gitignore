@@ -1,3 +1,5 @@
 .build/
 .omx/
 .DS_Store
+
+dist/

@@ -1,37 +1,32 @@
-# FolderSwing P0 Non-Goals
+# Folderit MVP 范围约束
 
-This file exists to prevent scope creep while the repo is being bootstrapped.
+更新：2026-10-08。以 [PRD.md](PRD.md) 为准。
 
-## Explicitly out of scope for P0
+## MVP 必须完成
 
-The design doc excludes the following from the first release:
+- 跨应用识别文件对话框。
+- 跟踪当前打开的 Finder 中最后一次聚焦的目录。
+- 对话框出现后自动定位，每个对话框会话只自动执行一次。
+- 自动定位后保留附着搜索框；空输入点击时展示所有打开的 Finder 窗口目录。
+- 输入任意字符后匹配窗口目录并全局搜索文件和目录；匹配窗口目录始终独立置顶。
+- 无可用 Finder 上下文时，使用同一搜索入口直接全局搜索。
+- 选目录后定位；Open 中选文件后定位并选中，不触发最终提交。
+- 权限引导、必要错误状态与安全回退。
 
-- P1: global filename search
-- P2: Finder main-window first-character takeover search
-- team collaboration features
-- cloud sync
-- complex analytics/instrumentation
-- complex settings pages
-- Finder Sync Extension as a core implementation path
-- compatibility work for non-standard/custom file pickers
-- big up-front abstractions before the P0 path works
+## P2：明确后置
 
-## Guardrails for implementation reviews
+- 收藏目录及其管理。
+- 最近目录历史、列表及推荐。
+- Finder 目录内直接输入开始搜索。
 
-Any proposed change should be rejected from P0 if it:
+必要的 Finder 聚焦上下文跟踪属于 MVP，不得以“最近目录后置”为由删去。
+全局搜索与当前打开的 Finder 窗口目录分区均属于 MVP，不再按旧版 P1 后置。
 
-- adds search infrastructure beyond path recommendation/jump
-- adds heavy settings/config systems before the core path works
-- couples business/domain logic directly to Accessibility, CGWindow, or Apple Events details
-- assumes custom picker support is required before standard Open/Save dialogs are reliable
-- adds speculative extension points not required for the first release
+## 其他非目标
 
-## Safe P0 focus
+- 团队协作、云同步、复杂设置与复杂埋点。
+- 独立于文件对话框的全局搜索启动器。
+- 自动点击打开、保存、覆盖或目录确认等最终提交按钮。
+- 为 P2 预建复杂抽象或继续完善旧推荐列表。
 
-The only valid P0 path is:
-
-1. detect standard file dialogs
-2. show a non-activating overlay
-3. fetch recent/active Finder path context
-4. apply that path into the current dialog
-5. support favorites, recents, permission guidance, and basic logging
+跨应用是产品目标；标准系统对话框优先实现。非标准对话框需要单独记录兼容性与缺口，不能静默把产品范围缩回 Chrome-only。

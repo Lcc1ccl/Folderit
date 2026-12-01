@@ -1,61 +1,53 @@
-# FolderSwing P0 Verification Checklist
+# Folderit MVP 验收清单
 
-This checklist is intended for the later implementation/verification lane.
+更新于 2026-12-02。勾选项由真机或回归测试覆盖，组合场景只部分覆盖时保留未勾选。证据见[本次使用体验验收](verification/2026-12-02-product-experience.md)与[前次宿主兼容性验收](verification/2026-11-28-mvp.md)。
 
-## Quick handoff for worker-2
+## A. Finder 自动定位
 
-Use this checklist only after worker-1 has created the initial repo/project scaffold. Recommended order:
+- [x] 单个 Finder 窗口：新文件对话框无需点击就定位到该目录。
+- [x] 多个窗口/标签：最后一次聚焦决定来源，路径字母序不影响结果。
+- [x] 窗口内切换目录后读取新目录；关闭的窗口/标签不再作为来源。
+- [x] Finder 在后台仍可提供上下文，不能把“不在前台”当作“不活跃”。
+- [x] 同一对话框只自动定位一次；用户随后导航或切换 Finder 不被覆盖。
+- [ ] 对话框关闭、切换应用或用户开始导航后，取消迟到的自动定位。
 
-1. confirm the git root and top-level folders exist
-2. confirm the contract-freeze types are placed in stable locations
-3. verify boundaries before testing behavior
-4. capture evidence for anything still blocked by missing scaffold or permissions
+## B. Finder 窗口置顶与全局搜索
 
-## A. Repo bootstrap verification
+- [ ] Finder 进程不存在、无打开窗口、路径失效或目录读取失败时进入搜索。
+- [x] 自动定位成功后仍可点击搜索框；空输入展示全部打开的 Finder 窗口目录，按最后聚焦倒序排列。
+- [x] 多于 5 个目录时仍可滚动查看全部；同路径去重，同名不同路径可区分。
+- [x] 输入第一个字符即匹配：目录名或路径包含查询文本，不区分大小写。
+- [x] 匹配窗口目录保留在独立置顶分区，不被全局加载、排序或失败状态挤走。
+- [x] 置顶目录不在全局结果重复；目录内文件归全局结果。
+- [x] 窗口目录无匹配时隐藏顶部空分区；清空输入恢复全部窗口目录并取消全局查询。
+- [x] 窗口关闭或目录变化后更新列表，不清空查询，不触发再次自动定位。
+- [x] 手动选择优先，迟到的自动定位不得覆盖选择结果。
+- [x] 全局搜索返回有权限且可检索的文件和目录；同名项显示所在路径。
+- [x] 选择目录后定位；Open 选择文件后定位到所在目录并选中文件。
+- [x] Open 按可读规则预过滤；隐藏规则由宿主校验，拒绝时说明原因并可重选；Choose Directory 过滤文件结果。
+- [x] Save 定位时保留用户文件名，不误触保存或覆盖。
+- [ ] 空输入、加载、无结果、无权限和查询失败状态可理解、可恢复。
+- [x] 快速修改查询时，旧结果不能覆盖新结果。
 
-- [ ] Workspace root is a git repository
-- [ ] Project has a stable top-level structure (`App/`, `Domain/`, `Services/`, `UI/`, `docs/`)
-- [ ] README states P0-only scope and macOS 14+ target
-- [ ] Source files are separated from docs-only files
+## C. 浮窗与权限
 
-## B. Contract-freeze verification
+- [x] 有 Finder 上下文且自动定位成功时，仅保留轻量搜索框；用户点击前不展开列表。
+- [x] 用户选择结果成功后收起列表并保留搜索入口，无额外提交动作。
+- [x] 搜索浮窗附着、跟随且不挡主要按钮；关闭对话框或切换应用后隐藏。
+- [x] 浮窗出现不抢焦点；用户点击搜索框后可输入、选择结果并回到对话框。
+- [x] Esc 退出浮窗交互，不顺带取消原对话框。
+- [x] 缺 Accessibility 时说明核心操作不可用及恢复入口。
+- [x] 缺 Finder Automation 时可进入搜索；不得用历史目录替代 Finder 上下文。
+- [ ] 自动定位失败后可手动搜索，原应用对话框保持可用。
+- [x] MVP 界面不含收藏、最近目录或 Finder 内输入接管。
 
-- [ ] `DialogContext` exists in a stable domain/model location
-- [ ] `PermissionState` exists in a stable domain/model location
-- [ ] `OverlayEligibility` exists in a stable domain/model location
-- [ ] `PathApplyResult` exists in a stable domain/model location
-- [ ] failure/degrade semantics are documented in code comments or adjacent docs
-- [ ] status transitions are explicit rather than implicit side effects
+## D. 跨应用和完成证据
 
-## C. Architecture boundary verification
+- [x] 按应用、版本、macOS、Open / Save / Choose Directory 记录结果及实际目标路径。
+- [x] 同时覆盖浏览器与原生桌面应用；Chrome 单应用通过不算跨应用完成。
+- [x] 区分标准系统和自定义对话框；不适用、未支持、未测试分别标记。
+- [x] 确认所有定位操作不代替用户最终提交。
+- [x] 记录构建与相关自动测试结果，以及检测、搜索、定位的实测耗时。
+- [x] 标记真机通过、失败和未执行项目；公布已验证支持范围，不宣称未测应用已兼容。
 
-- [ ] Accessibility API usage is isolated behind service/adapter boundaries
-- [ ] CGWindow inspection is isolated behind service/adapter boundaries
-- [ ] Finder automation / Apple Events usage is isolated behind service/adapter boundaries
-- [ ] overlay UI code is not mixed into domain logic
-- [ ] path transfer logic is not embedded in app bootstrap/menu code
-
-## D. P0 behavior verification
-
-- [ ] standard Open/Save/Choose dialogs are detected
-- [ ] overlay appears without taking focus
-- [ ] overlay follows dialog movement/closure
-- [ ] recent Finder context loads quickly enough for first interaction
-- [ ] favorites and recents render in the expected order
-- [ ] selecting an item applies the path to the dialog
-- [ ] failures degrade safely without breaking the host app dialog
-
-## E. Permission/degrade verification
-
-- [ ] missing Accessibility permission produces an explicit degraded state
-- [ ] missing Finder automation permission produces an explicit degraded state
-- [ ] the app remains usable in reduced mode when permissions are absent
-- [ ] user-facing fallback/error messaging is specific and actionable
-
-## F. Validation evidence to capture later
-
-- [ ] build command and result
-- [ ] typecheck/diagnostic result
-- [ ] manual verification across 3-5 common macOS apps
-- [ ] notes for any unsupported/custom picker cases
-- [ ] measured evidence for detection latency, overlay appearance time, and path apply latency
+具体手工执行记录见 [RegressionChecklist.md](../Tests/Manual/RegressionChecklist.md)。

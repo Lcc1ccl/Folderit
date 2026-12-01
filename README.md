@@ -1,0 +1,40 @@
+<img src="docs/images/folderit.png" alt="" width="72">
+
+# Folderit
+
+在 Finder 中找到的目录，打开或保存文件时直接用。
+
+Folderit 是一款 macOS 14 及以上版本的菜单栏工具。比如，你刚在 Finder 里看完一组照片，切回浏览器上传时，系统文件面板会自动定位到那个目录。选哪张照片、是否上传，仍由你在浏览器中确认。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
+  <img src="docs/images/search-light.png" width="352" alt="在示例目录中搜索“设计”，当前打开的 Finder 目录排在 Spotlight 匹配项上方">
+</picture>
+
+## 从源码开始
+
+需要一台 Mac 和带 Swift 6 的 Xcode 工具链。在项目根目录运行以下命令。引导演示已预渲染，构建应用无需安装 Node.js。
+
+```sh
+scripts/package.sh
+open -R dist/Folderit.app
+```
+
+在 Finder 中将生成的 **Folderit.app** 放进「应用程序」，再双击打开。先确定安装位置，再授权，方便以后在系统设置中找到同一份应用。
+
+## 首次使用
+
+<img src="docs/images/onboarding.png" width="600" alt="Folderit 首次使用窗口展示 Finder 目录如何跟随到文件面板，并提供辅助功能和 Finder 自动化的授权入口">
+
+1. 在引导中允许「辅助功能」。Folderit 用这项权限识别系统文件面板，并在面板内切换目录。
+2. 允许「Finder 自动化」即可跟随最近使用的 Finder 目录。也可稍后连接 Finder，先用搜索。
+3. 在 Finder 中打开一个目录，回到 Folderit 点「打开试用面板」。你也可以在文本编辑中按 **⌘O** 试用。
+4. 点击面板旁的搜索框可切换到其他 Finder 窗口的目录。输入名称可用 Spotlight 搜索，按 **↑ / ↓** 选择，**Return** 定位，**Esc** 收起结果。
+
+保存文稿时，选中搜索结果只改变保存位置，已填的文件名会保留。在引导中点「打开设置…」或按 **⌘,**，可检查权限、切换自动定位和设置登录时启动。日后也可从菜单栏进入设置或重看使用指南。
+
+## 兼容性与隐私
+
+Folderit 通过 macOS 的辅助功能、Finder 和 Spotlight 在本机工作。搜索覆盖当前用户有权访问且已建立索引的位置。Chrome、文本编辑和独立 AppKit 宿主的标准面板已有分场景实测记录。自绘文件选择器不在当前支持范围内。
+
+[0.3.0 使用体验验收](docs/verification/2026-12-02-product-experience.md) · [开发与验证](docs/README.md) · [兼容性实测](docs/verification/2026-11-28-mvp.md) · [Apache License 2.0](LICENSE)

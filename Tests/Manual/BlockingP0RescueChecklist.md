@@ -1,4 +1,4 @@
-# FolderSwing Blocking P0 Rescue Checklist
+# Folderit Blocking P0 Rescue Checklist
 
 Use this focused checklist for the blocker-rescue pass only.
 
@@ -10,7 +10,7 @@ Tester: __________
 
 ## 1. Accessibility contract
 
-- [ ] Launch FolderSwing from a fresh or reset Accessibility state
+- [ ] Launch Folderit from a fresh or reset Accessibility state
 - [ ] App triggers the supported Accessibility prompt path
 - [ ] If prompt path is insufficient, `Permission Guide` offers the Accessibility settings fallback
 - [ ] After granting Accessibility and returning to the app, `Refresh Permissions` updates state without restart
@@ -22,7 +22,7 @@ Notes:
 
 ## 2. Finder Automation contract
 
-- [ ] Launch FolderSwing from a fresh or reset Finder Automation state
+- [ ] Launch Folderit from a fresh or reset Finder Automation state
 - [ ] App triggers the Finder Automation prompt path when Finder context is needed
 - [ ] If prompt path is insufficient, `Permission Guide` offers the privacy/settings fallback
 - [ ] After granting Finder Automation and returning to the app, `Refresh Permissions` updates state without restart
@@ -34,7 +34,7 @@ Notes:
 
 ## 3. Menu bar icon contract
 
-- [ ] Status item appears as an icon-only control, not the `FolderSwing` text title
+- [ ] Status item appears as an icon-only control, not the `Folderit` text title
 - [ ] Menu still shows permission state
 - [ ] Menu still shows dialog flow state
 - [ ] Menu still shows recommendation count

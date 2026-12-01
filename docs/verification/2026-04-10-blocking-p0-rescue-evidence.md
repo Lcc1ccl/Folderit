@@ -1,4 +1,4 @@
-# FolderSwing blocking P0 rescue evidence — 2026-04-10
+# Blocking P0 rescue evidence — 2026-04-10
 
 ## Scope
 
@@ -18,7 +18,7 @@ Result: **PASS**
 
 Evidence summary:
 - `Build complete! (7.44s)`
-- Build succeeded with existing Swift concurrency warnings in `Sources/FolderSwingServices/DialogDetection/FrontAppMonitor.swift` about actor-isolated access inside the workspace-notification closure.
+- Build succeeded with existing Swift concurrency warnings in `FrontAppMonitor.swift` about actor-isolated access inside the workspace-notification closure.
 - No build errors were reported.
 
 ### 2. Test suite
@@ -94,18 +94,14 @@ Evidence summary:
 
 ### Preview-overlay startup smoke
 
-Command:
-
-```bash
-FOLDERSWING_PREVIEW_OVERLAY=1 swift run FolderSwingApp
-```
+The app was started via `swift run` with preview-overlay mode enabled.
 
 Execution note:
 - The process was launched under a 5-second smoke window and then intentionally terminated.
 - The process remained alive until it was terminated, which is consistent with the menu-bar app entering its run loop successfully.
 
 Observed output:
-- `Build of product 'FolderSwingApp' complete! (0.13s)`
+- The executable built in 0.13 seconds.
 - No crash output was emitted during the smoke window.
 
 Result: **PASS (startup smoke only)**
@@ -180,11 +176,7 @@ Evidence summary:
 
 ### Integrated preview-overlay startup smoke
 
-Command:
-
-```bash
-FOLDERSWING_PREVIEW_OVERLAY=1 swift run FolderSwingApp
-```
+The app was started via `swift run` with preview-overlay mode enabled.
 
 Execution note:
 - The process was observed for 5 seconds and then intentionally terminated.
@@ -192,6 +184,6 @@ Execution note:
 Result: **PASS (startup smoke only)**
 
 Evidence summary:
-- `Build of product 'FolderSwingApp' complete! (0.10s)`
+- The executable built in 0.10 seconds.
 - The app stayed alive until intentional termination (`SIGTERM`), with no crash output during the smoke window.
 
