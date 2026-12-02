@@ -70,6 +70,10 @@ public struct SearchOverlayResults: Equatable {
     }
 }
 
+public enum SearchOverlayPosition: String, Sendable {
+    case vertical, horizontal
+}
+
 struct SearchOverlayPlacement {
     static let preferredWidth: CGFloat = 352
     let frame: CGRect
@@ -77,40 +81,39 @@ struct SearchOverlayPlacement {
 
     /// Pick the edge using the available space rather than the result count. The search
     /// field stays under the pointer as typing changes the height of the list.
-    init(dialog: CGRect, screen: CGRect, desiredHeight: CGFloat = .greatestFiniteMagnitude) {
+    init(dialog: CGRect, screen: CGRect, position: SearchOverlayPosition = .vertical,
+         desiredHeight: CGFloat = .greatestFiniteMagnitude) {
         let gap: CGFloat = 5
+        let minimumHeight: CGFloat = 150
         let width = min(Self.preferredWidth, screen.width)
         let x = min(max(dialog.minX, screen.minX), screen.maxX - width)
         let bottomEdge = min(dialog.minY - gap, screen.maxY)
         let topEdge = max(dialog.maxY + gap, screen.minY)
         let below = bottomEdge - screen.minY
         let above = screen.maxY - topEdge
+        let left = dialog.minX - gap - screen.minX
+        let right = screen.maxX - dialog.maxX - gap
+        let hasSideRoom = max(left, right) >= 220
         let maxHeight = min(desiredHeight, screen.height)
-        if below >= 150 && below >= above {
-            let height = min(maxHeight, below)
-            frame = CGRect(x: x, y: bottomEdge - height, width: width, height: height)
-            fieldAtTop = true
-        } else if above >= 150 {
-            frame = CGRect(x: x, y: topEdge, width: width, height: min(maxHeight, above))
-            fieldAtTop = false
+
+        if max(below, above) >= minimumHeight && (position == .vertical || !hasSideRoom) {
+            fieldAtTop = below >= above
+            let height = min(maxHeight, max(below, above))
+            frame = CGRect(x: x, y: fieldAtTop ? bottomEdge - height : topEdge, width: width, height: height)
         } else {
-            // Prefer the side of the panel. If it fills the screen, use its upper leading
-            // edge, leaving the confirmation controls at the lower right untouched.
-            let leading = dialog.minX - gap - screen.minX
-            let trailing = screen.maxX - dialog.maxX - gap
-            let sideWidth: CGFloat
-            let sideX: CGFloat
-            if max(leading, trailing) >= 220 {
-                sideWidth = min(width, max(leading, trailing))
-                sideX = trailing >= leading ? dialog.maxX + gap : dialog.minX - gap - sideWidth
-            } else {
-                sideWidth = width
-                sideX = x
+            // Without enough room outside, use the upper left to keep the dialog's
+            // confirmation controls at the lower right clear.
+            var panelWidth = width
+            var panelX = x
+            if hasSideRoom {
+                let placeRight = (position == .horizontal && right >= width) || right >= left
+                panelWidth = min(width, placeRight ? right : left)
+                panelX = placeRight ? dialog.maxX + gap : dialog.minX - gap - panelWidth
             }
-            let top = min(max(dialog.maxY, screen.minY + 150), screen.maxY)
+            let top = min(max(dialog.maxY, screen.minY + minimumHeight), screen.maxY)
             let height = min(maxHeight, top - screen.minY)
-            let originX = min(max(screen.minX, sideX), screen.maxX - sideWidth)
-            frame = CGRect(x: originX, y: top - height, width: sideWidth, height: height)
+            let originX = min(max(screen.minX, panelX), screen.maxX - panelWidth)
+            frame = CGRect(x: originX, y: top - height, width: panelWidth, height: height)
             fieldAtTop = true
         }
     }

@@ -57,11 +57,13 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
         #expect(first.automaticallyNavigate)
         #expect(first.showsMenuBarIcon)
         #expect(first.appearance == .system)
+        #expect(first.searchOverlayPosition == .vertical)
         #expect(first.automaticallyCheckForUpdates)
         first.dismissedWelcome = true
         first.automaticallyNavigate = false
         first.showsMenuBarIcon = false
         first.appearance = .dark
+        first.searchOverlayPosition = .horizontal
         first.automaticallyCheckForUpdates = false
 
         let reopened = AppPreferences(defaults: try #require(UserDefaults(suiteName: suite)))
@@ -69,6 +71,7 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
         #expect(!reopened.automaticallyNavigate)
         #expect(!reopened.showsMenuBarIcon)
         #expect(reopened.appearance == .dark)
+        #expect(reopened.searchOverlayPosition == .horizontal)
         #expect(!reopened.automaticallyCheckForUpdates)
     }
 }

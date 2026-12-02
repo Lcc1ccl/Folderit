@@ -1,4 +1,5 @@
 import AppKit
+import FolderitServices
 
 enum FolderitAppearance: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -58,6 +59,11 @@ struct AppPreferences {
     var appearance: FolderitAppearance {
         get { defaults.string(forKey: "appearance").flatMap(FolderitAppearance.init(rawValue:)) ?? .system }
         nonmutating set { defaults.set(newValue.rawValue, forKey: "appearance") }
+    }
+
+    var searchOverlayPosition: SearchOverlayPosition {
+        get { defaults.string(forKey: "searchOverlayPosition").flatMap(SearchOverlayPosition.init(rawValue:)) ?? .vertical }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: "searchOverlayPosition") }
     }
 
     var pinnedDirectories: [URL] {

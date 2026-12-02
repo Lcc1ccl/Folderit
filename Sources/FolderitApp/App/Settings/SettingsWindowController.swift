@@ -72,6 +72,7 @@ final class SettingsWindowState {
     private(set) var automaticNavigation = true
     var showsMenuBarIcon = true
     var appearance: FolderitAppearance = .system
+    private(set) var searchOverlayPosition: SearchOverlayPosition = .vertical
     var loginItemEnabled = false
     var loginItemRequiresApproval = false
     var loginItemMessage: String?
@@ -107,10 +108,12 @@ final class SettingsWindowState {
         if refreshStatus == .refreshing { refreshStatus = .checked }
     }
 
-    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance) {
+    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance,
+                           searchOverlayPosition: SearchOverlayPosition) {
         self.automaticNavigation = automaticNavigation
         self.showsMenuBarIcon = showsMenuBarIcon
         self.appearance = appearance
+        self.searchOverlayPosition = searchOverlayPosition
     }
 
     func beginRefresh() { refreshStatus = .refreshing }
@@ -135,6 +138,7 @@ enum SettingsAction {
     case systemSettings(PermissionKind)
     case refresh
     case setAutomaticNavigation(Bool)
+    case setSearchOverlayPosition(SearchOverlayPosition)
     case setMenuBarIcon(Bool)
     case setAppearance(FolderitAppearance)
     case setLoginItem(Bool)
@@ -157,6 +161,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     var onRefresh: (() -> Void)?
     var onWindowVisibilityChanged: (() -> Void)?
     var onSetAutomaticNavigation: ((Bool) -> Void)?
+    var onSetSearchOverlayPosition: ((SearchOverlayPosition) -> Void)?
     var onSetMenuBarIcon: ((Bool) -> Void)?
     var onSetAppearance: ((FolderitAppearance) -> Void)?
     var onSetLoginItem: ((Bool) -> Void)?
@@ -196,9 +201,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         state.updatePermissions(permissions)
     }
 
-    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance) {
+    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance,
+                           searchOverlayPosition: SearchOverlayPosition) {
         state.updatePreferences(
-            automaticNavigation: automaticNavigation, showsMenuBarIcon: showsMenuBarIcon, appearance: appearance
+            automaticNavigation: automaticNavigation, showsMenuBarIcon: showsMenuBarIcon, appearance: appearance,
+            searchOverlayPosition: searchOverlayPosition
         )
     }
 
@@ -301,6 +308,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             state.beginRefresh()
             onRefresh?()
         case .setAutomaticNavigation(let value): onSetAutomaticNavigation?(value)
+        case .setSearchOverlayPosition(let position): onSetSearchOverlayPosition?(position)
         case .setMenuBarIcon(let value): onSetMenuBarIcon?(value)
         case .setAppearance(let value): onSetAppearance?(value)
         case .setLoginItem(let value): onSetLoginItem?(value)

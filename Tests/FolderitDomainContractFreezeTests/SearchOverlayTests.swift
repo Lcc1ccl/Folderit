@@ -41,14 +41,80 @@ struct SearchOverlayTests {
         let screen = CGRect(x: -100, y: 24, width: 1500, height: 960)
         let centered = CGRect(x: 180, y: 420, width: 680, height: 360)
         let low = centered.offsetBy(dx: 0, dy: -342)
-        for dialog in [centered, low] {
-            let collapsed = SearchOverlayPlacement(dialog: dialog, screen: screen, desiredHeight: 40)
-            let expanded = SearchOverlayPlacement(dialog: dialog, screen: screen, desiredHeight: 400)
-            #expect(collapsed.fieldAtTop == expanded.fieldAtTop)
-            #expect(collapsed.fieldAtTop ? collapsed.frame.maxY == expanded.frame.maxY : collapsed.frame.minY == expanded.frame.minY)
-            #expect(!expanded.frame.intersects(dialog))
-            #expect(screen.contains(expanded.frame))
+        for (dialog, isBelow) in [(centered, true), (low, false)] {
+            let placement = SearchOverlayPlacement(dialog: dialog, screen: screen)
+            let collapsed = placement.fittingHeight(44)
+            let expanded = placement.fittingHeight(400)
+            #expect(placement.fieldAtTop == isBelow)
+            #expect(expanded.minX == dialog.minX)
+            #expect(isBelow ? collapsed.maxY == expanded.maxY : collapsed.minY == expanded.minY)
+            #expect(!expanded.intersects(dialog))
+            #expect(screen.contains(expanded))
         }
+    }
+
+    @Test("Horizontal mode prefers the right when it fits and flips left as the dialog moves")
+    func horizontalFollowsDialogEdges() {
+        let screen = CGRect(x: -1500, y: 24, width: 1500, height: 960)
+        let centered = CGRect(x: screen.minX + 480, y: 310, width: 600, height: 360)
+        for (dialog, onRight) in [(centered, true), (centered.offsetBy(dx: 280, dy: 0), false)] {
+            let placement = SearchOverlayPlacement(dialog: dialog, screen: screen, position: .horizontal)
+            let collapsed = placement.fittingHeight(44)
+            let expanded = placement.fittingHeight(400)
+            #expect(placement.fieldAtTop)
+            #expect(collapsed.maxY == dialog.maxY && expanded.maxY == dialog.maxY)
+            #expect(onRight ? expanded.minX == dialog.maxX + 5 : expanded.maxX == dialog.minX - 5)
+            #expect(expanded.width == SearchOverlayPlacement.preferredWidth)
+            #expect(!expanded.intersects(dialog) && screen.contains(expanded))
+        }
+    }
+
+    @Test("Horizontal mode narrows to fit the side or uses free space above if both sides are too narrow")
+    func horizontalAdaptsToNarrowSideMargins() {
+        let screen = CGRect(x: -1280, y: 0, width: 1280, height: 760)
+        let dialog = CGRect(x: screen.minX + 150, y: 60, width: 875, height: 360)
+        let narrow = SearchOverlayPlacement(dialog: dialog, screen: screen, position: .horizontal)
+        #expect(narrow.fieldAtTop)
+        #expect(narrow.frame.minX == dialog.maxX + 5 && narrow.frame.maxX == screen.maxX)
+        #expect(narrow.frame.width == 250 && screen.contains(narrow.frame))
+
+        let wide = dialog.insetBy(dx: -45, dy: 0)
+        let fallback = SearchOverlayPlacement(dialog: wide, screen: screen, position: .horizontal)
+        #expect(!fallback.fieldAtTop)
+        #expect(fallback.frame.minX == wide.minX && fallback.frame.minY == wide.maxY + 5)
+        #expect(!fallback.frame.intersects(wide) && screen.contains(fallback.frame))
+    }
+
+    @Test("A visible search panel repositions without collapsing when switched to horizontal",
+          .enabled(if: ProcessInfo.processInfo.environment["FOLDERIT_LIVE_OVERLAY"] == "1"))
+    @MainActor func nativePositionSwitch() throws {
+        let app = NSApplication.shared
+        app.finishLaunching()
+        let screen = try #require(NSScreen.main?.visibleFrame)
+        let anchor = CGRect(x: screen.minX + 60, y: screen.midY, width: screen.width / 2, height: 160).integral
+        let overlay = SearchOverlayController()
+        func show(at frame: CGRect) {
+            overlay.show(dialog: .init(id: "position-test", ownerPID: getpid(), windowID: 0, frame: frame,
+                                       kind: .openPanel, appBundleID: "fixture"))
+        }
+        defer { overlay.hide() }
+        show(at: anchor)
+        let panel = try #require(app.windows.first { $0.title == "Folderit" && $0.isVisible })
+        #expect(panel.frame.maxY == anchor.minY - 5)
+        let field = try #require(panel.contentView?.subviews.compactMap { $0 as? NSSearchField }.first)
+        #expect(field.accessibilityPerformPress())
+        let folder = URL(fileURLWithPath: "/Fixture/Deliveries", isDirectory: true)
+        overlay.update(results: .init(query: "", pinned: [], finder: [folder], recent: [], hits: []), status: nil)
+        let expandedHeight = panel.frame.height
+        #expect(expandedHeight > 44)
+
+        overlay.position = .horizontal
+        #expect(panel.frame.minX == anchor.maxX + 5 && panel.frame.maxY == anchor.maxY)
+        #expect(overlay.isExpanded && panel.frame.height == expandedHeight)
+        let moved = anchor.offsetBy(dx: (screen.maxX - anchor.maxX - 60).rounded(.down), dy: 0)
+        show(at: moved)
+        #expect(panel.frame.maxX == moved.minX - 5)
+        #expect(overlay.isExpanded && panel.frame.height == expandedHeight)
     }
 
     @Test("Native directory controls follow hover and pin state without changing selection",
@@ -158,10 +224,12 @@ struct SearchOverlayTests {
     func largePanelLeavesConfirmationAccessible() {
         let screen = CGRect(x: 0, y: 24, width: 1024, height: 720)
         let dialog = screen.insetBy(dx: 10, dy: 10)
-        let placement = SearchOverlayPlacement(dialog: dialog, screen: screen, desiredHeight: 360)
         let buttons = CGRect(x: dialog.maxX - 200, y: dialog.minY, width: 200, height: 64)
-        #expect(screen.contains(placement.frame))
-        #expect(!placement.frame.intersects(buttons))
+        for position in [SearchOverlayPosition.vertical, .horizontal] {
+            let placement = SearchOverlayPlacement(dialog: dialog, screen: screen, position: position, desiredHeight: 360)
+            #expect(screen.contains(placement.frame))
+            #expect(!placement.frame.intersects(buttons))
+        }
     }
 
     @Test("A tall dialog leaves a narrower search panel in the side margin")

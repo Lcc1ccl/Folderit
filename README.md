@@ -62,7 +62,7 @@ open -R dist/Folderit.app
   <img src="docs/images/search-light.png" width="352" alt="搜索结果按已钉住、Finder 窗口和 Spotlight 匹配分组">
 </picture>
 
-菜单栏图标可打开设置，调整自动定位、登录时启动和外观。隐藏图标后，从 Finder 或 Spotlight 打开 Folderit 即可回到设置。
+菜单栏图标可打开设置，在「通用」中调整自动定位、窗口跟随位置、登录时启动和外观。搜索浮窗默认贴在文件对话框的左上或左下，选「横向（左右）」可改为贴在左侧或右侧。隐藏图标后，从 Finder 或 Spotlight 打开 Folderit 即可回到设置。
 
 ## 兼容性与隐私
 

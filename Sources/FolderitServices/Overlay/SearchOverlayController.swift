@@ -13,6 +13,11 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     public var onRetry: (() -> Void)?
     public private(set) var isExpanded = false
     public var isVisible: Bool { panel.isVisible }
+    public var position: SearchOverlayPosition = .vertical {
+        didSet {
+            if position != oldValue { layoutOverlay() }
+        }
+    }
 
     private let panel = SearchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                     backing: .buffered, defer: true)
@@ -284,7 +289,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
                   let b = rhs.frame.intersection(dialog.frame)
                   return a.width * a.height < b.width * b.height
               }) else { return }
-        let placement = SearchOverlayPlacement(dialog: dialog.frame, screen: screen.visibleFrame)
+        let placement = SearchOverlayPlacement(dialog: dialog.frame, screen: screen.visibleFrame, position: position)
         let width = placement.frame.width
         let showRetry = isExpanded && status?.canRetry == true
         let noteWidth = max(1, width - 53 - (showRetry ? 60 : 0))

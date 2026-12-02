@@ -10,6 +10,7 @@ struct SettingsWindowStateTests {
         let state = SettingsWindowState()
         #expect(state.trialMode == .setup)
         #expect(state.capabilityStatus == .checking)
+        #expect(state.searchOverlayPosition == .vertical)
 
         for automation in [FinderAutomationAuthorization.needsConsent, .granted] {
             state.updatePermissions(PermissionSnapshot(accessibilityGranted: false, finderAutomation: automation))
@@ -20,12 +21,15 @@ struct SettingsWindowStateTests {
         state.updatePermissions(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .needsConsent))
         #expect(state.trialMode == .search)
         #expect(state.capabilityStatus == .available(.finderUnavailable))
-        state.updatePreferences(automaticNavigation: false, showsMenuBarIcon: true, appearance: .system)
+        state.updatePreferences(automaticNavigation: false, showsMenuBarIcon: true, appearance: .system,
+                                searchOverlayPosition: .vertical)
         #expect(state.capabilityStatus == .available(.switchedOff))
         state.updatePermissions(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .granted))
         #expect(state.trialMode == .search)
         #expect(state.capabilityStatus == .available(.switchedOff))
-        state.updatePreferences(automaticNavigation: true, showsMenuBarIcon: true, appearance: .system)
+        state.updatePreferences(automaticNavigation: true, showsMenuBarIcon: true, appearance: .system,
+                                searchOverlayPosition: .horizontal)
+        #expect(state.searchOverlayPosition == .horizontal)
         #expect(state.trialMode == .navigation)
         #expect(state.capabilityStatus == .available(.enabled))
     }

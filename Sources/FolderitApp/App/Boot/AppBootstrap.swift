@@ -234,6 +234,11 @@ final class AppBootstrap {
             observeInteraction(whileAutomaticallyNavigating: enabled && session.dialog != nil)
             updatePreferencesPresentation()
         }
+        settings.onSetSearchOverlayPosition = { [weak self] position in
+            guard let self else { return }
+            preferences.searchOverlayPosition = position
+            updatePreferencesPresentation()
+        }
         settings.onSetMenuBarIcon = { [weak self] visible in
             guard let self else { return }
             preferences.showsMenuBarIcon = visible
@@ -255,9 +260,12 @@ final class AppBootstrap {
     }
 
     private func updatePreferencesPresentation() {
+        let position = preferences.searchOverlayPosition
+        overlay.position = position
         settings.updatePreferences(
             automaticNavigation: preferences.automaticallyNavigate,
-            showsMenuBarIcon: preferences.showsMenuBarIcon, appearance: preferences.appearance
+            showsMenuBarIcon: preferences.showsMenuBarIcon, appearance: preferences.appearance,
+            searchOverlayPosition: position
         )
         updateMenuStatus()
     }

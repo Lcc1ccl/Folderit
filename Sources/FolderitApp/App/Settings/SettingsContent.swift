@@ -131,6 +131,23 @@ struct SettingsContent: View {
                 .padding(.vertical, 11)
 
                 settingsDivider
+                HStack {
+                    Text("窗口跟随位置").fontWeight(.medium)
+                    Spacer()
+                    Picker("窗口跟随位置", selection: Binding(
+                        get: { state.searchOverlayPosition }, set: { act(.setSearchOverlayPosition($0)) }
+                    )) {
+                        Text("纵向（上下）").tag(SearchOverlayPosition.vertical)
+                        Text("横向（左右）").tag(SearchOverlayPosition.horizontal)
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                    .accessibilityIdentifier("settings.searchOverlayPosition")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
                 VStack(alignment: .leading, spacing: 8) {
                     preferenceToggle(
                         "登录时启动", isOn: Binding(get: { state.loginItemEnabled }, set: { act(.setLoginItem($0)) }),
