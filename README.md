@@ -6,6 +6,8 @@
 
 Folderit 是一款 macOS 14 及以上版本的菜单栏工具。比如，你刚在 Finder 里看完一组照片，切回浏览器上传时，系统文件面板会自动定位到那个目录。选哪张照片、是否上传，仍由你在浏览器中确认。
 
+![Folderit 演示：打开 Finder 目录，文件面板自动跟随，再搜索并定位文件](docs/images/folderit-demo.gif)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
   <img src="docs/images/search-light.png" width="352" alt="在示例目录中搜索“设计”，当前打开的 Finder 目录排在 Spotlight 匹配项上方">
