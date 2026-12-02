@@ -19,7 +19,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Run Swift tests
-        run: swift test
+        run: |
+          swift --version
+          swift test
       - name: Build and verify the universal app and archive
         run: scripts/package.sh --universal --archive
       - name: Upload the universal ZIP

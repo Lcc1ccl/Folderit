@@ -139,9 +139,9 @@ final class SoftwareUpdateController {
             let failed = result.terminationReason != .exit || result.terminationStatus != 0
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                installer = nil
+                self.installer = nil
                 if failed {
-                    state = .failed(installFailure(configuration) ?? "未能安装更新。请重新检查更新。")
+                    self.state = .failed(self.installFailure(configuration) ?? "未能安装更新。请重新检查更新。")
                 }
             }
         }
