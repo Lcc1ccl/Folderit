@@ -192,7 +192,8 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
             rows = updated
             table.reloadData()
             let preserved = selected.flatMap { rows.firstIndex(of: .item($0)) }
-            let next = preserved ?? results.firstMatch.flatMap { rows.firstIndex(of: .item($0)) }
+            let match = results.query.isEmpty ? nil : results.firstMatch
+            let next = preserved ?? match.flatMap { rows.firstIndex(of: .item($0)) }
             if let next {
                 table.selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
                 if preserved == nil { firstNewResult = next }
@@ -231,6 +232,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         let wasExpanded = isExpanded
         isExpanded = false
         field.stringValue = ""
+        table.deselectAll(nil)
         releaseKeyboard()
         if wasExpanded { onCollapse?() }
         layoutOverlay()
@@ -342,9 +344,14 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     }
 
     private func updateFooter() {
-        guard !footer.isHidden, let dialog, let url = url(at: table.selectedRow) else { return }
-        let action = url.hasDirectoryPath ? "前往文件夹" : (dialog.kind == .savePanel ? "前往所在文件夹" : "定位并选中")
-        let title = "↩  \(action)"
+        guard !footer.isHidden, let dialog else { return }
+        let title: String
+        if let url = url(at: table.selectedRow) {
+            let action = url.hasDirectoryPath ? "前往文件夹" : (dialog.kind == .savePanel ? "前往所在文件夹" : "定位并选中")
+            title = "↩  \(action)"
+        } else {
+            title = ""
+        }
         if footer.actionLabel.stringValue != title {
             footer.actionLabel.stringValue = title
             footer.needsLayout = true
@@ -387,7 +394,8 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
 
     private func moveSelection(by delta: Int) {
         guard !rows.isEmpty else { return }
-        var next = table.selectedRow + delta
+        let start = table.selectedRow < 0 && delta < 0 ? rows.count : table.selectedRow
+        var next = start + delta
         while rows.indices.contains(next) {
             if rows[next].url != nil {
                 table.selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
@@ -615,6 +623,10 @@ private final class SearchResultCell: NSTableCellView {
     private let icon = NSImageView()
     private let name = NSTextField(labelWithString: "")
     private let path = NSTextField(labelWithString: "")
+    private var isDirectory = false
+    private var isPinned = false
+    private var isHovered = false
+    private var isSelected = false
 
     init() {
         super.init(frame: .zero)
@@ -641,6 +653,8 @@ private final class SearchResultCell: NSTableCellView {
         pin.action = #selector(togglePin)
         pin.setAccessibilityIdentifier("Folderit.PinDirectory")
         addSubview(pin)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
     }
 
     required init?(coder: NSCoder) { nil }
@@ -649,37 +663,78 @@ private final class SearchResultCell: NSTableCellView {
     @objc private func togglePin() { onTogglePin?() }
 
     func configure(_ url: URL, pinned: Bool) {
+        isDirectory = url.hasDirectoryPath
+        isPinned = pinned
         name.stringValue = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
         path.stringValue = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
-        icon.image = NSImage(systemSymbolName: url.hasDirectoryPath ? "folder.fill" : "doc.text", accessibilityDescription: nil)
+        icon.image = NSImage(systemSymbolName: isDirectory ? "folder.fill" : "doc.text", accessibilityDescription: nil)
         toolTip = url.path
         choose.toolTip = url.path
         choose.setAccessibilityLabel(name.stringValue)
         choose.setAccessibilityHelp(url.path)
-        pin.isHidden = !url.hasDirectoryPath
-        if url.hasDirectoryPath {
+        if isDirectory {
             let action = pinned ? "取消钉住" : "钉住"
             pin.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: nil)
             pin.contentTintColor = pinned ? FolderitPalette.accent : .secondaryLabelColor
             pin.toolTip = action
             pin.setAccessibilityLabel("\(action)「\(name.stringValue)」")
             pin.setAccessibilityHelp(url.path)
+            choose.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: action) { [weak self] in
+                guard let self, let onTogglePin else { return false }
+                onTogglePin()
+                return true
+            }])
         }
-        setAccessibilityChildren(NSAccessibility.unignoredChildren(from: pin.isHidden ? [choose] : [choose, pin]))
+        updatePinVisibility()
         setAccessibilityLabel("\(name.stringValue)，\(url.path)")
     }
 
     func updateSelection(_ selected: Bool, for url: URL) {
+        isSelected = selected
+        needsDisplay = true
         icon.contentTintColor = selected && url.hasDirectoryPath ? FolderitPalette.accent : .secondaryLabelColor
         choose.setAccessibilitySelected(selected)
         setAccessibilitySelected(selected)
     }
 
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        setHovered(false)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard isHovered, !isSelected else { return }
+        NSColor.labelColor.withAlphaComponent(0.09).setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7).fill()
+    }
+
+    private func setHovered(_ hovered: Bool) {
+        guard hovered != isHovered else { return }
+        isHovered = hovered
+        needsDisplay = true
+        updatePinVisibility()
+    }
+
+    private func updatePinVisibility() {
+        pin.isHidden = !isDirectory || !(isPinned || isHovered)
+        setAccessibilityChildren(NSAccessibility.unignoredChildren(from: pin.isHidden ? [choose] : [choose, pin]))
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
         pin.frame = CGRect(x: bounds.maxX - 34, y: bounds.midY - 14, width: 28, height: 28)
-        let titleWidth = pin.isHidden ? bounds.width : pin.frame.minX
-        choose.frame = CGRect(x: 0, y: 0, width: titleWidth, height: bounds.height)
+        let titleWidth = isDirectory ? pin.frame.minX : bounds.width
+        choose.frame = CGRect(x: 0, y: 0, width: pin.isHidden ? bounds.width : pin.frame.minX, height: bounds.height)
         icon.frame = CGRect(x: 10, y: (bounds.height - 19) / 2, width: 19, height: 19)
         name.frame = CGRect(x: 38, y: bounds.midY, width: max(0, titleWidth - 48), height: 17)
         path.frame = CGRect(x: 38, y: bounds.midY - 16, width: max(0, titleWidth - 48), height: 15)

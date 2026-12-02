@@ -24,8 +24,11 @@ enum TrialPanel {
         panel.message = "试试附着的搜索框。选择一个文件或点按取消，即可结束试用。"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        app.activate(ignoringOtherApps: true)
-        panel.begin { _ in app.terminate(nil) }
+        DispatchQueue.main.async {
+            panel.begin { _ in app.terminate(nil) }
+            app.activate()
+            if !app.isActive { panel.orderFrontRegardless() }
+        }
         withExtendedLifetime(exitMonitor) { app.run() }
         exit(0)
     }

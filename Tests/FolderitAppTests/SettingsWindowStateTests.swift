@@ -9,42 +9,51 @@ struct SettingsWindowStateTests {
     @Test func trialInstructionsMatchActualCapability() {
         let state = SettingsWindowState()
         #expect(state.trialMode == .setup)
+        #expect(state.capabilityStatus == .checking)
 
-        for permission in [PermissionState.bothMissing, .accessibilityMissing] {
-            state.update(permission: permission, automaticNavigation: true)
+        for automation in [FinderAutomationAuthorization.needsConsent, .granted] {
+            state.updatePermissions(PermissionSnapshot(accessibilityGranted: false, finderAutomation: automation))
             #expect(state.trialMode == .setup)
+            #expect(state.capabilityStatus == .needsAccessibility)
         }
 
-        state.update(permission: .automationMissing, automaticNavigation: true)
+        state.updatePermissions(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .needsConsent))
         #expect(state.trialMode == .search)
-        state.update(permission: .allGranted, automaticNavigation: false)
+        #expect(state.capabilityStatus == .available(.finderUnavailable))
+        state.updatePreferences(automaticNavigation: false, showsMenuBarIcon: true, appearance: .system)
+        #expect(state.capabilityStatus == .available(.switchedOff))
+        state.updatePermissions(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .granted))
         #expect(state.trialMode == .search)
-        state.update(permission: .allGranted, automaticNavigation: true)
+        #expect(state.capabilityStatus == .available(.switchedOff))
+        state.updatePreferences(automaticNavigation: true, showsMenuBarIcon: true, appearance: .system)
         #expect(state.trialMode == .navigation)
+        #expect(state.capabilityStatus == .available(.enabled))
     }
 
-    @Test func reopeningKeepsRecoveryAvailableUntilGranted() {
+    @Test func reopeningKeepsSystemSettingsRouteAfterRequestAndRevocation() {
         let state = SettingsWindowState()
-        state.didRequest(.accessibility)
-        state.didRequest(.automation)
-        state.showsHelp = true
+        #expect(!state.usesAccessibilitySettings)
+        state.followAccessibilityInstructions()
+        #expect(state.showsHelp)
         state.present(.settings)
         #expect(!state.showsHelp)
-        #expect(state.requested == [.accessibility, .automation])
+        #expect(state.usesAccessibilitySettings)
 
-        state.update(permission: .automationMissing, automaticNavigation: false)
-        #expect(state.requested == [.automation])
-        state.update(permission: .allGranted, automaticNavigation: false)
-        #expect(state.requested.isEmpty)
+        state.updatePermissions(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .granted))
+        state.updatePermissions(PermissionSnapshot(accessibilityGranted: false, finderAutomation: .granted))
+        #expect(state.trialMode == .setup)
+        #expect(state.capabilityStatus == .needsAccessibility)
+        #expect(state.usesAccessibilitySettings)
     }
 
     @Test func periodicUpdatesDoNotMasqueradeAsAUserInitiatedCheck() {
         let state = SettingsWindowState()
-        state.update(permission: .bothMissing, automaticNavigation: true)
+        let permissions = PermissionSnapshot(accessibilityGranted: false, finderAutomation: .needsConsent)
+        state.updatePermissions(permissions)
         #expect(state.refreshStatus == .idle)
         state.beginRefresh()
         #expect(state.refreshStatus == .refreshing)
-        state.update(permission: .bothMissing, automaticNavigation: true)
+        state.updatePermissions(permissions)
         #expect(state.refreshStatus == .checked)
     }
 }

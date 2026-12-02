@@ -13,13 +13,14 @@ final class AppBootstrap {
     private let transfer = PathTransferService()
     private let overlay = SearchOverlayController()
     private let menu = MenuBarController()
+    private let updater = SoftwareUpdateController()
     private let snapshots = SystemWindowSnapshotProvider()
     private lazy var detector = DialogDetector(frontAppMonitor: FrontAppMonitor(),
         snapshotProvider: snapshots, inspector: AXDialogInspector(), logger: logger)
-    private var permissionState: PermissionState = .bothMissing
+    private var permissions: PermissionSnapshot?
     private let preferences = AppPreferences()
     private lazy var settings = SettingsWindowController()
-    private var pendingRequest: PermissionKind?
+    private var requestingFinder = false
     private var trial: Process?
     private var loginItemMessage: String?
     private var inputMonitor: Any?
@@ -32,7 +33,7 @@ final class AppBootstrap {
     private func makeSession() -> DialogSearchSession {
         DialogSearchSession(
         finderLookup: { [weak self] in
-            guard let self, permissionState.automationGranted else { return [] }
+            guard let self, permissions?.finderAutomation == .granted else { return [] }
             return try await finder.readOpenDirectories().map { URL(fileURLWithPath: $0.path, isDirectory: true) }
         },
         search: { [spotlight] query, dialog in
@@ -57,11 +58,14 @@ final class AppBootstrap {
         )
     }
 
-    func start() {
+    func start(launchedAtLogin: Bool) {
         configureSettings()
         menu.onOpenSettings = { [weak self] in self?.openSettings() }
         menu.onOpenGuide = { [weak self] in self?.settings.showOnboarding() }
-        menu.installMenu()
+        NSApp.appearance = preferences.appearance.appKitAppearance
+        menu.installMenu(showsIcon: preferences.showsMenuBarIcon)
+        updatePreferencesPresentation()
+        updateLoginItemPresentation()
         session.setAutomaticNavigationEnabled(preferences.automaticallyNavigate)
         overlay.onExpand = { [weak self] in self?.session.expand() }
         overlay.onCollapse = { [weak self] in self?.session.collapse() }
@@ -89,20 +93,20 @@ final class AppBootstrap {
         }
         #endif
 
+        updater.start(automatic: preferences.automaticallyCheckForUpdates)
         live = true
-        permissionWatch = Task {
-            await refreshPermissions()
-            guard !Task.isCancelled else { return }
-            if !preferences.dismissedWelcome { settings.showOnboarding() }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                await refreshPermissions()
-            }
+        if !preferences.dismissedWelcome {
+            settings.showOnboarding()
+        } else if !preferences.showsMenuBarIcon, !launchedAtLogin {
+            openSettings()
+        } else {
+            restartPermissionWatch()
         }
     }
 
     func stop() {
         live = false
+        updater.stop()
         permissionWatch?.cancel()
         if let trial, trial.isRunning { trial.terminate() }
         finderFocus.update(enabled: false)
@@ -115,24 +119,51 @@ final class AppBootstrap {
         handleDialogChange(nil)
     }
 
-    private func refreshPermissions() async {
+    private func restartPermissionWatch() {
         guard live else { return }
+        permissionWatch?.cancel()
+        permissionWatch = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                await refreshPermissions()
+                // Keep watching in the background because revocation stops
+                // dialog detection. While users are granting permissions, check sooner.
+                let delay: Duration = settings.isShowingWindow ? .milliseconds(700) : .seconds(4)
+                do { try await Task.sleep(for: delay) } catch { return }
+            }
+        }
+    }
+
+    private func refreshPermissions() async {
+        guard live, !requestingFinder else { return }
         permissionRevision += 1
         let revision = permissionRevision
-        let next = await permissionManager.refreshStatus()
+        let next = await permissionManager.inspect()
         guard live, revision == permissionRevision, !Task.isCancelled else { return }
-        let previous = permissionState
-        permissionState = next
-        updatePresentation()
-        finderFocus.update(enabled: next == .allGranted)
-        if permissionState.accessibilityGranted && !detecting {
+        let changed = permissions != next
+        if changed {
+            permissions = next
+            updateMenuStatus()
+        }
+        settings.updatePermissions(next)
+        finderFocus.update(enabled: next.state == .allGranted)
+        if next.accessibilityGranted && !detecting {
             detecting = true
             detector.start()
-        } else if !permissionState.accessibilityGranted && detecting {
+        } else if !next.accessibilityGranted && detecting {
             stopDetection()
         }
-        if previous != next {
-            await logger.record(.info, "permission_state", metadata: ["state": next.rawValue])
+        if changed {
+            await logger.record(.info, "permission_state", metadata: ["state": next.state.rawValue])
+        }
+    }
+
+    private func updateMenuStatus() {
+        menu.update(permission: permissions?.state, automaticNavigation: preferences.automaticallyNavigate)
+    }
+
+    func reopen() {
+        if !settings.bringBackWindow() {
+            openSettings()
         }
     }
 
@@ -173,36 +204,65 @@ final class AppBootstrap {
         // An explicit visit to Settings also dismisses the first-launch guide.
         preferences.dismissedWelcome = true
         settings.showSettings()
-        refreshWhenActive()
     }
 
     func refreshWhenActive() {
+        updateLoginItemPresentation()
         Task { await refreshPermissions() }
     }
 
     private func configureSettings() {
+        settings.updateAutomaticUpdateChecks(enabled: preferences.automaticallyCheckForUpdates)
+        updater.onStateChanged = { [weak self] in self?.settings.updateSoftwareUpdate($0) }
+        settings.onCheckForUpdates = { [weak self] in self?.updater.check() }
+        settings.onInstallUpdate = { [weak self] in self?.updater.install() }
+        settings.onUpdateCheckPreferenceChanged = { [weak self] enabled in
+            guard let self else { return }
+            preferences.automaticallyCheckForUpdates = enabled
+            settings.updateAutomaticUpdateChecks(enabled: enabled)
+            updater.setAutomatic(enabled)
+        }
         settings.onOpenSettings = { [weak self] in self?.openSettings() }
-        settings.onRequestPermission = { [weak self] in self?.request($0) ?? false }
+        settings.onRequestPermission = { [weak self] in self?.request($0) }
         settings.onOpenSystemSettings = { [weak self] in self?.openPrivacySettings($0) }
         settings.onRefresh = { [weak self] in self?.refreshWhenActive() }
+        settings.onWindowVisibilityChanged = { [weak self] in self?.restartPermissionWatch() }
         settings.onSetAutomaticNavigation = { [weak self] enabled in
             guard let self else { return }
             preferences.automaticallyNavigate = enabled
             session.setAutomaticNavigationEnabled(enabled)
             observeInteraction(whileAutomaticallyNavigating: enabled && session.dialog != nil)
-            updatePresentation()
+            updatePreferencesPresentation()
+        }
+        settings.onSetMenuBarIcon = { [weak self] visible in
+            guard let self else { return }
+            preferences.showsMenuBarIcon = visible
+            menu.setIconVisible(visible)
+            updatePreferencesPresentation()
+        }
+        settings.onSetAppearance = { [weak self] appearance in
+            guard let self else { return }
+            preferences.appearance = appearance
+            NSApp.appearance = appearance.appKitAppearance
+            updatePreferencesPresentation()
         }
         settings.onFinishOnboarding = { [weak self] in self?.preferences.dismissedWelcome = true }
         settings.onTryPanel = { [weak self] in self?.startTrial() }
         settings.onRevealApp = { AppRuntimeIdentity.revealStableAppBundleInFinder() }
+        settings.onOpenFinder = { [weak self] in self?.openFinder() }
         settings.onSetLoginItem = { [weak self] enabled in self?.setLoginItem(enabled) }
         settings.onOpenLoginItems = { SMAppService.openSystemSettingsLoginItems() }
     }
 
-    private func updatePresentation() {
-        let automatic = preferences.automaticallyNavigate
-        menu.update(permission: permissionState, automaticNavigation: automatic)
-        settings.update(permission: permissionState, automaticNavigation: automatic)
+    private func updatePreferencesPresentation() {
+        settings.updatePreferences(
+            automaticNavigation: preferences.automaticallyNavigate,
+            showsMenuBarIcon: preferences.showsMenuBarIcon, appearance: preferences.appearance
+        )
+        updateMenuStatus()
+    }
+
+    private func updateLoginItemPresentation() {
         let registration = SMAppService.mainApp.status
         let awaitingApproval = registration == .requiresApproval
         settings.updateLoginItem(enabled: registration == .enabled || awaitingApproval,
@@ -217,21 +277,35 @@ final class AppBootstrap {
         } catch {
             loginItemMessage = "无法更改登录项。\(error.localizedDescription)"
         }
-        updatePresentation()
+        updateLoginItemPresentation()
     }
 
-    private func request(_ kind: PermissionKind) -> Bool {
-        guard pendingRequest == nil else { return false }
-        pendingRequest = kind
-        Task {
-            defer { pendingRequest = nil }
-            switch kind {
-            case .accessibility: permissionManager.requestAccessibilityPrompt()
-            case .automation: await permissionManager.requestAutomationPrompt()
+    private func request(_ kind: PermissionKind) {
+        switch kind {
+        case .accessibility:
+            permissionManager.requestAccessibilityPrompt()
+            Task { await refreshPermissions() }
+        case .automation:
+            guard permissions?.finderAutomation == .needsConsent, !requestingFinder else { return }
+            requestingFinder = true
+            permissionRevision += 1
+            settings.updateFinderRequest(inProgress: true)
+            Task {
+                await permissionManager.requestAutomationPrompt()
+                requestingFinder = false
+                await refreshPermissions()
+                settings.updateFinderRequest(inProgress: false)
             }
-            await refreshPermissions()
         }
-        return true
+    }
+
+    private func openFinder() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.finder"),
+            NSWorkspace.shared.open(url)
+        {
+            return
+        }
+        presentError("无法打开 Finder", detail: "请从程序坞打开 Finder 后重新检查。")
     }
 
     private func openPrivacySettings(_ kind: PermissionKind) {
@@ -244,7 +318,7 @@ final class AppBootstrap {
 
     private func startTrial() {
         if let trial, trial.isRunning {
-            NSRunningApplication(processIdentifier: trial.processIdentifier)?.activate(options: [])
+            activateTrial(trial)
             return
         }
         guard let executable = Bundle.main.executableURL else { return }
@@ -254,8 +328,25 @@ final class AppBootstrap {
         do {
             try process.run()
             trial = process
+            activateTrial(process)
         } catch {
             presentError("无法打开试用面板", detail: error.localizedDescription)
+        }
+    }
+
+    private func activateTrial(_ process: Process) {
+        Task {
+            // The child joins LaunchServices after Process.run() returns. Only
+            // hand over focus while this app is still the one the user is using.
+            let deadline = ContinuousClock.now + .seconds(1)
+            while process.isRunning, NSApp.isActive, ContinuousClock.now < deadline {
+                if let application = NSRunningApplication(processIdentifier: process.processIdentifier) {
+                    NSApp.yieldActivation(to: application)
+                    application.activate()
+                    return
+                }
+                do { try await Task.sleep(for: .milliseconds(30)) } catch { return }
+            }
         }
     }
 

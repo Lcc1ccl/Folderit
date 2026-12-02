@@ -5,7 +5,7 @@
 | 位置 | 交互约定 | 参考 |
 |---|---|---|
 | 首次使用 | 在权限按钮旁演示 Finder 与文件面板的关系。演示可暂停和重播，实际试用使用系统文件面板。 | [Apple 的手势设置与演示](https://support.apple.com/guide/mac-help/mh35869/mac) |
-| 菜单栏与设置 | 从菜单栏再次打开使用指南。自动跟随可以单独关闭，搜索仍可用。 | [Default Folder X 用户手册](https://www.stclairsoft.com/DefaultFolderX/guide/EN.pdf) |
+| 菜单栏与设置 | 菜单栏图标提供跟随状态、设置和退出。使用指南可在设置的「关于 Folderit」打开。自动跟随可以单独关闭，搜索仍可用。 | [Default Folder X 用户手册](https://www.stclairsoft.com/DefaultFolderX/guide/EN.pdf) |
 | 搜索位置 | 输入时保留选中行和所在路径。方向键切换，回车应用，Esc 退回宿主面板。 | [Raycast 文件搜索](https://manual.raycast.com/file-search) |
 | 浮窗 | 显示和展开的短过渡仅标记搜索入口与结果之间的关系。动作完成后回到紧凑搜索框。 | [CleanShot X Quick Access Overlay](https://cleanshot.com/features#quick-access-overlay) |
 | 权限与错误 | 用状态文字和操作按钮说明结果；颜色和动效提供补充反馈。开启「减弱动态效果」后，可手动翻看三张分镜。 | [Apple Human Interface Guidelines · Motion](https://developer.apple.com/design/human-interface-guidelines/motion) |

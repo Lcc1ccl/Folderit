@@ -10,12 +10,12 @@ scripts/package.sh
 open dist/Folderit.app
 ```
 
-主程序常驻菜单栏。双击应用后，从菜单栏的「使用指南…」可再次打开引导。「设置…」显示权限状态，在系统设置改动后可手动重新检查。
+主程序默认常驻菜单栏。点菜单栏图标可查看跟随状态、打开设置或退出。在设置的「关于 Folderit」可重看使用指南。权限状态在引导或设置打开时自动更新，回到 Folderit 时也会立即检查。隐藏菜单栏图标后，从 Finder 或 Spotlight 打开 Folderit 可回到设置。
 
 | 遇到的情况 | 操作 |
 |---|---|
 | 系统设置里找不到 Folderit | 前往系统设置的隐私设置，进入辅助功能权限列表，点加号，选择刚刚运行的 Folderit.app。引导中的授权帮助可在 Finder 中显示这份应用。 |
-| 想使用 Finder 目录 | 从引导请求「Finder 自动化」。若曾拒绝，前往隐私设置的「自动化」，在 Folderit 下启用 Finder。 |
+| 想使用 Finder 目录 | 在引导或设置中点「连接 Finder…」。若曾拒绝，权限行会提供「打开系统设置…」，可在「自动化」的 Folderit 项下启用 Finder。 |
 | 可以搜索，文件面板仍留在原位置 | 在 Finder 打开一个普通文件夹，检查「自动定位到 Finder 目录」和两项权限，然后打开新的文件面板。每个面板只自动定位一次。 |
 | 全局搜索缺少某个文件 | 先确认 Spotlight 能搜到该文件。目录选择面板只显示目录，打开面板还受宿主的文件类型规则约束。 |
 
@@ -39,11 +39,31 @@ scripts/package.sh --universal --archive
 
 产物写入 `dist/`。脚本会校验架构和签名，再解压 ZIP 复核签名并输出 SHA-256。独立构建可通过 `FOLDERIT_BUILD_DIR` 与 `FOLDERIT_OUTPUT_DIR` 指定构建缓存和产物目录。图标可用 `scripts/artwork/regenerate.sh` 从仓库内的矢量绘制代码重新生成。
 
+### 更新本机安装
+
+```sh
+scripts/package.sh --universal --update-local
+```
+
+本机更新使用钥匙串中唯一的 Apple Development 签名身份。有多个身份时，用 `SIGN_IDENTITY` 指定当前安装使用的身份。脚本校验新旧签名身份的兼容性，原位更新 `~/Applications/Folderit.app` 并启动。新包写到 `dist/Folderit-current.zip`。更新成功后，只保留 `~/Library/Application Support/Folderit/Rollback/Folderit-previous.zip` 作为回退包。
+
+设置中的「自动检查更新」默认开启，应用启动时检查，此后每 24 小时检查一次。也可以在「软件更新」中手动检查，发现新版后点「安装并重启」。下载完成后，应用校验包的 SHA-256 和签名，再原位安装。新版启动失败时恢复上一版。
+
+要单独准备一个由应用发现的本机版本，运行 `scripts/package.sh --universal --publish-local`。本机发布包和清单位于 `~/Library/Application Support/Folderit/Updates/Current/`，脚本自动递增构建号。`FOLDERIT_OUTPUT_DIR` 如有指定，需与本机更新目录在同一卷上。
+
+从 ad hoc 签名首次切换到 Apple Development 后，macOS 可能要求重新授予已有权限。之后的更新用兼容的签名要求，让系统识别同一个应用并沿用授权。[Apple 签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
+
 ### 公开分发
 
-本仓库的默认命令生成本机构建。准备公开下载包时，将 `SIGN_IDENTITY` 设为发布者自己的 Developer ID Application 签名身份，运行上面的双架构归档命令。脚本启用 Hardened Runtime 并声明 Finder 自动化所需的 Apple Events entitlement。
+GitHub 公版从 [Folderit Releases](https://github.com/Lcc1ccl/Folderit/releases) 检查更新。本机配置好 Developer ID Application 和公证钥匙串配置后，运行如下命令，构建号需要高于上次发布。
 
-使用 Apple 的 `notarytool` 提交已签名的 ZIP。公证获准后，向应用包装订票据并验证，重新压缩装订后的应用，再生成最终下载文件的校验值。Apple 提供[公证流程与命令示例](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
+```sh
+FOLDERIT_BUILD_NUMBER=6 FOLDERIT_NOTARY_PROFILE=folderit scripts/package.sh --universal --github-release
+```
+
+存在多个 Developer ID 签名身份时，用 `SIGN_IDENTITY` 指定本产品已使用的身份。脚本签名、公证、装订票据，并用最终 ZIP 的 SHA-256 生成 `release.json`。将 ZIP 和 `release.json` 同时加入 GitHub 上的正式 Release，供 App 通过最新版地址读取。[GitHub Releases 下载链接](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) · [Apple 公证流程](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+
+自有 HTTPS 更新源也可以通过 `FOLDERIT_UPDATE_FEED_URL` 配置。公证并重新归档后，用最终 ZIP 的校验值更新清单，再把两份文件一起发布。Developer ID 公版和 Apple Development 本机版各自沿用兼容的签名身份。
 
 ## 产品与测试资料
 

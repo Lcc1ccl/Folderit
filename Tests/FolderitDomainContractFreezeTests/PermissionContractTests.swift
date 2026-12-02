@@ -1,8 +1,42 @@
+import Carbon
 import Testing
 @testable import FolderitDomain
 @testable import FolderitServices
 
 struct PermissionContractTests {
+    @Test("Finder automation keeps consent, refusal and inspection failures distinct")
+    func finderAuthorizationReportsSystemResult() {
+        #expect(FinderAutomationAuthorization(appleEventStatus: noErr) == .granted)
+        #expect(FinderAutomationAuthorization(appleEventStatus: OSStatus(errAEEventWouldRequireUserConsent)) == .needsConsent)
+        #expect(FinderAutomationAuthorization(appleEventStatus: OSStatus(errAEEventNotPermitted)) == .denied)
+        #expect(FinderAutomationAuthorization(appleEventStatus: OSStatus(procNotFound)) == .finderNotRunning)
+        #expect(FinderAutomationAuthorization(appleEventStatus: OSStatus(paramErr)) == .unavailable(OSStatus(paramErr)))
+    }
+
+    @Test("Only confirmed permission enables the corresponding runtime behavior")
+    func permissionSnapshotRespectsExistingRuntimeContract() {
+        #expect(PermissionSnapshot(accessibilityGranted: true, finderAutomation: .granted).state == .allGranted)
+        #expect(PermissionSnapshot(accessibilityGranted: false, finderAutomation: .granted).state == .accessibilityMissing)
+        for automation in [FinderAutomationAuthorization.needsConsent, .denied, .finderNotRunning, .unavailable(nil)] {
+            #expect(PermissionSnapshot(accessibilityGranted: true, finderAutomation: automation).state == .automationMissing)
+            #expect(PermissionSnapshot(accessibilityGranted: false, finderAutomation: automation).state == .bothMissing)
+        }
+    }
+
+    @Test("A legacy Boolean checker never claims the user denied permission")
+    func booleanCheckerPreservesUnknownReason() async {
+        struct BooleanChecker: AutomationPermissionChecking {
+            let granted: Bool
+
+            func canAutomateFinder() -> Bool { granted }
+        }
+
+        let granted = await PermissionManager(automationChecker: BooleanChecker(granted: true)).inspect()
+        let unknown = await PermissionManager(automationChecker: BooleanChecker(granted: false)).inspect()
+        #expect(granted.finderAutomation == .granted)
+        #expect(unknown.finderAutomation == .unavailable(nil))
+    }
+
     @Test("Accessibility guidance uses the Accessibility settings fallback and refresh recovery")
     func accessibilityGuidanceUsesSpecificFallback() {
         let guidance = PermissionGuidanceCatalog.guidance(for: .accessibility)

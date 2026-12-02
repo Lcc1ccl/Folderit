@@ -51,7 +51,7 @@ struct SearchOverlayTests {
         }
     }
 
-    @Test("Native directory pin and navigation have independent hit targets",
+    @Test("Native directory controls follow hover and pin state without changing selection",
           .enabled(if: ProcessInfo.processInfo.environment["FOLDERIT_LIVE_OVERLAY"] == "1"))
     @MainActor func nativePinButton() throws {
         let app = NSApplication.shared
@@ -62,8 +62,10 @@ struct SearchOverlayTests {
         let file = target.appendingPathComponent("draft.txt", isDirectory: false)
         var pinned = [URL]()
         var navigations = [URL]()
+        var query = ""
         func refresh() {
-            overlay.update(results: .init(query: "d", pinned: pinned, finder: [], recent: [], hits: [target, file]), status: nil)
+            overlay.update(results: .init(query: query, pinned: pinned, finder: [], recent: [target], hits: [target, file]),
+                           status: nil)
         }
         overlay.onTogglePin = { url in pinned = pinned.isEmpty ? [url] : []; refresh() }
         overlay.onSelect = { navigations.append($0) }
@@ -78,11 +80,25 @@ struct SearchOverlayTests {
         #expect(field.accessibilityPerformPress())
         refresh()
         let table = try #require(descendants(content).compactMap { $0 as? NSTableView }.first)
-        func controls(in row: Int) throws -> [NSButton] {
+        func cell(in row: Int) throws -> NSView {
             content.layoutSubtreeIfNeeded()
             let cell = try #require(table.view(atColumn: 0, row: row, makeIfNecessary: true))
             cell.layoutSubtreeIfNeeded()
-            return descendants(cell).compactMap { $0 as? NSButton }.filter { !$0.isHidden }
+            return cell
+        }
+        func controls(in row: Int) throws -> [NSButton] {
+            try descendants(cell(in: row)).compactMap { $0 as? NSButton }.filter { !$0.isHidden }
+        }
+        func hover(_ active: Bool, row: Int) throws {
+            let cell = try cell(in: row)
+            let area = try #require(cell.trackingAreas.first { $0.owner === cell })
+            #expect(area.options.contains([.mouseEnteredAndExited, .inVisibleRect, .activeAlways]))
+            let location = cell.convert(CGPoint(x: cell.bounds.midX, y: cell.bounds.midY), to: nil)
+            let event = try #require(NSEvent.enterExitEvent(with: active ? .mouseEntered : .mouseExited,
+                location: location, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+            if active { cell.mouseEntered(with: event) }
+            else { cell.mouseExited(with: event) }
         }
         func click(_ button: NSButton) throws {
             let location = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
@@ -103,18 +119,36 @@ struct SearchOverlayTests {
                 if event.type == .leftMouseUp { break }
             }
         }
+        #expect(table.selectedRow == -1)
+        try hover(false, row: 1)
+        let unhovered = try controls(in: 1)
+        #expect(unhovered.count == 1)
+        #expect(unhovered.first?.accessibilityCustomActions()?.first?.name == "钉住")
+        try hover(true, row: 1)
         let folderControls = try controls(in: 1)
         let pin = try #require(folderControls.first { $0.accessibilityIdentifier() == "Folderit.PinDirectory" })
         let go = try #require(folderControls.first { $0 !== pin })
         #expect(!go.frame.intersects(pin.frame))
-        #expect(try controls(in: 2).count == 1)
+        #expect(table.selectedRow == -1)
+        try hover(false, row: 1)
+        #expect(try controls(in: 1).count == 1)
+        try hover(true, row: 1)
         try click(pin)
         #expect(pinned == [target])
-        #expect(navigations.isEmpty)
-        #expect(overlay.isExpanded)
+        #expect(navigations.isEmpty && overlay.isExpanded && table.selectedRow == -1)
+        try hover(false, row: 1)
         let undo = try #require(try controls(in: 1).first { $0.accessibilityLabel() == "取消钉住「Deliveries」" })
+        #expect(undo.contentTintColor == FolderitPalette.accent)
         try click(undo)
         #expect(pinned.isEmpty && navigations.isEmpty && overlay.isExpanded)
+        #expect(overlay.control(field, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:))))
+        #expect(table.selectedRow == 1)
+        query = "d"
+        refresh()
+        #expect(table.selectedRow == 1)
+        try hover(true, row: 2)
+        #expect(try controls(in: 2).count == 1)
+        #expect(table.selectedRow == 1)
         let choose = try #require(try controls(in: 1).first { $0.accessibilityLabel() == "Deliveries" })
         choose.performClick(nil)
         #expect(navigations == [target])

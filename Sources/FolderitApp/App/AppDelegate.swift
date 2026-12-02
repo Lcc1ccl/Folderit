@@ -1,11 +1,14 @@
 import AppKit
+import Carbon
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let bootstrap = AppBootstrap()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        bootstrap.start()
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let loginLaunch = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+        bootstrap.start(launchedAtLogin: loginLaunch)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -13,8 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { bootstrap.openSettings() }
-        return true
+        bootstrap.reopen()
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

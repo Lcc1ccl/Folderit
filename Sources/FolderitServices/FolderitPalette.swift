@@ -14,4 +14,18 @@ public enum FolderitPalette {
     }
     return .white
   }
+
+  public static let enabledLabel = NSColor(name: "FolderitEnabledLabel") { appearance in
+    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+      return NSColor(srgbRed: 67 / 255, green: 219 / 255, blue: 112 / 255, alpha: 1)
+    }
+    return NSColor(srgbRed: 12 / 255, green: 85 / 255, blue: 47 / 255, alpha: 1)
+  }
+
+  public static let disabledLabel = NSColor(name: "FolderitDisabledLabel") { appearance in
+    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+      return NSColor(srgbRed: 1, green: 117 / 255, blue: 120 / 255, alpha: 1)
+    }
+    return NSColor(srgbRed: 153 / 255, green: 30 / 255, blue: 39 / 255, alpha: 1)
+  }
 }

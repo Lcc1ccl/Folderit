@@ -47,7 +47,7 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
     }
     #endif
 
-    @Test("Welcome dismissal and automatic navigation persist independently")
+    @Test("Existing and new general preferences survive relaunch")
     func preferencesSurviveRelaunch() throws {
         let suite = "Folderit.Preferences.Tests." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -55,11 +55,20 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
         let first = AppPreferences(defaults: defaults)
         #expect(!first.dismissedWelcome)
         #expect(first.automaticallyNavigate)
+        #expect(first.showsMenuBarIcon)
+        #expect(first.appearance == .system)
+        #expect(first.automaticallyCheckForUpdates)
         first.dismissedWelcome = true
         first.automaticallyNavigate = false
+        first.showsMenuBarIcon = false
+        first.appearance = .dark
+        first.automaticallyCheckForUpdates = false
 
         let reopened = AppPreferences(defaults: try #require(UserDefaults(suiteName: suite)))
         #expect(reopened.dismissedWelcome)
         #expect(!reopened.automaticallyNavigate)
+        #expect(!reopened.showsMenuBarIcon)
+        #expect(reopened.appearance == .dark)
+        #expect(!reopened.automaticallyCheckForUpdates)
     }
 }

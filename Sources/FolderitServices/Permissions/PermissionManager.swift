@@ -5,6 +5,50 @@ import Foundation
 
 public protocol AutomationPermissionChecking: Sendable {
     func canAutomateFinder() -> Bool
+    func authorization() -> FinderAutomationAuthorization
+}
+
+extension AutomationPermissionChecking {
+    public func authorization() -> FinderAutomationAuthorization {
+        canAutomateFinder() ? .granted : .unavailable(nil)
+    }
+}
+
+public enum FinderAutomationAuthorization: Equatable, Sendable {
+    case granted
+    case needsConsent
+    case denied
+    case finderNotRunning
+    case unavailable(OSStatus?)
+
+    init(appleEventStatus status: OSStatus) {
+        switch status {
+        case noErr: self = .granted
+        case OSStatus(errAEEventWouldRequireUserConsent): self = .needsConsent
+        case OSStatus(errAEEventNotPermitted): self = .denied
+        case OSStatus(procNotFound): self = .finderNotRunning
+        default: self = .unavailable(status)
+        }
+    }
+}
+
+public struct PermissionSnapshot: Equatable, Sendable {
+    public let accessibilityGranted: Bool
+    public let finderAutomation: FinderAutomationAuthorization
+
+    public init(accessibilityGranted: Bool, finderAutomation: FinderAutomationAuthorization) {
+        self.accessibilityGranted = accessibilityGranted
+        self.finderAutomation = finderAutomation
+    }
+
+    public var state: PermissionState {
+        switch (accessibilityGranted, finderAutomation == .granted) {
+        case (true, true): .allGranted
+        case (false, true): .accessibilityMissing
+        case (true, false): .automationMissing
+        case (false, false): .bothMissing
+        }
+    }
 }
 
 public enum PermissionKind: String, Equatable, Sendable {
@@ -93,19 +137,17 @@ public struct FinderAutomationPermissionChecker: AutomationPermissionChecking {
     public init() {}
 
     public func canAutomateFinder() -> Bool {
-        guard var target = Self.makeFinderTargetDescriptor() else {
-            return false
-        }
-
-        defer { AEDisposeDesc(&target) }
-        let status = AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, false)
-        return status == noErr
+        authorization() == .granted
     }
 
-    static func makeFinderTargetDescriptor() -> AEAddressDesc? {
+    public func authorization() -> FinderAutomationAuthorization {
+        Self.systemAuthorization(askUserIfNeeded: false)
+    }
+
+    fileprivate static func systemAuthorization(askUserIfNeeded: Bool) -> FinderAutomationAuthorization {
         let bundleIDData = Data("com.apple.finder".utf8)
         var descriptor = AEAddressDesc()
-        let status: OSStatus = bundleIDData.withUnsafeBytes { bytes in
+        let creationStatus: OSStatus = bundleIDData.withUnsafeBytes { bytes in
             guard let baseAddress = bytes.baseAddress else {
                 return OSStatus(paramErr)
             }
@@ -120,34 +162,37 @@ public struct FinderAutomationPermissionChecker: AutomationPermissionChecking {
             )
         }
 
-        guard status == noErr else {
-            return nil
+        guard creationStatus == noErr else {
+            return .unavailable(creationStatus)
         }
 
-        return descriptor
+        defer { AEDisposeDesc(&descriptor) }
+        let status = AEDeterminePermissionToAutomateTarget(&descriptor, typeWildCard, typeWildCard, askUserIfNeeded)
+        return FinderAutomationAuthorization(appleEventStatus: status)
     }
 }
 
 public final class PermissionManager: PermissionManaging {
     private let automationChecker: any AutomationPermissionChecking
+    // The Apple Events API can wait for a system consent dialog to close.
+    private let automationQueue = DispatchQueue(label: "Folderit.FinderPermission", qos: .userInitiated)
 
     public init(automationChecker: any AutomationPermissionChecking = FinderAutomationPermissionChecker()) {
         self.automationChecker = automationChecker
     }
 
     public func refreshStatus() async -> PermissionState {
-        let accessibilityGranted = AXIsProcessTrusted()
-        let automationGranted = automationChecker.canAutomateFinder()
+        await inspect().state
+    }
 
-        switch (accessibilityGranted, automationGranted) {
-        case (true, true):
-            return .allGranted
-        case (false, true):
-            return .accessibilityMissing
-        case (true, false):
-            return .automationMissing
-        case (false, false):
-            return .bothMissing
+    public func inspect() async -> PermissionSnapshot {
+        await withCheckedContinuation { continuation in
+            automationQueue.async { [automationChecker] in
+                let finderAutomation = automationChecker.authorization()
+                continuation.resume(
+                    returning: PermissionSnapshot(accessibilityGranted: AXIsProcessTrusted(), finderAutomation: finderAutomation)
+                )
+            }
         }
     }
 
@@ -158,12 +203,12 @@ public final class PermissionManager: PermissionManaging {
     }
 
     public func requestAutomationPrompt() async {
-        guard var target = FinderAutomationPermissionChecker.makeFinderTargetDescriptor() else {
-            return
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            automationQueue.async {
+                _ = FinderAutomationPermissionChecker.systemAuthorization(askUserIfNeeded: true)
+                continuation.resume()
+            }
         }
-
-        defer { AEDisposeDesc(&target) }
-        _ = AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, true)
     }
 
     public func canUseAutomation() -> Bool {
