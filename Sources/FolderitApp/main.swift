@@ -1,4 +1,5 @@
 import AppKit
+import FolderitDomain
 import FolderitServices
 
 if CommandLine.arguments.dropFirst().elementsEqual(["--print-info-plist"]) {
@@ -8,13 +9,16 @@ if CommandLine.arguments.dropFirst().elementsEqual(["--print-info-plist"]) {
     exit(0)
 }
 if CommandLine.arguments.dropFirst().first == TrialPanel.argument {
-    guard CommandLine.arguments.count == 3, let parent = pid_t(CommandLine.arguments[2]) else { exit(64) }
-    TrialPanel.run(parent: parent)
+    let arguments = CommandLine.arguments
+    guard arguments.count == 4, let parent = pid_t(arguments[2]),
+          let language = FolderitLanguage(rawValue: arguments[3]), language != .system else { exit(64) }
+    TrialPanel.run(parent: parent, language: language)
 }
 do {
     if try AppRuntimeIdentity.relaunchBundledAppIfNeeded() { exit(0) }
 } catch {
-    FileHandle.standardError.write(Data("Folderit 无法启动开发版。\(error.localizedDescription)\n".utf8))
+    let message = FolderitLanguage.current.text("error.devLaunch", error.localizedDescription)
+    FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
 }
 

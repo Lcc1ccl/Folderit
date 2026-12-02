@@ -1,3 +1,4 @@
+import FolderitDomain
 import Foundation
 
 public enum ManagedAppBundleDescriptor {
@@ -9,6 +10,7 @@ public enum ManagedAppBundleDescriptor {
     public static let stableBundleRelativePath = "Library/Application Support/Folderit/Development/\(appName).app"
     public static let appleEventsUsageDescription =
         "Folderit needs Finder Automation permission to find the folder you last used and show open folders in file dialogs."
+    package static let localizations = FolderitLanguage.supported.map(\.rawValue)
 
     public static func shouldRelaunchCurrentProcess(
         bundleURL: URL,
@@ -36,6 +38,7 @@ public enum ManagedAppBundleDescriptor {
             "CFBundleExecutable": executableName,
             "CFBundleIdentifier": bundleIdentifier,
             "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundleLocalizations": localizations,
             "CFBundleName": appName,
             "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "0.3.0",

@@ -115,6 +115,16 @@ struct DialogDetectionTests {
         )
     }
 
+    @Test("Localized Choose buttons classify directory pickers", arguments: ["선택", "選択", "Seleccionar", "Escolher"])
+    func localizedChooseButtons(button: String) {
+        #expect(DialogWindowSemantics.inferKind(title: nil, role: "AXSheet", subrole: nil,
+                                                buttonTitles: [button]) == .chooseDirectory)
+        #expect(DialogWindowSemantics.inferKind(title: nil, role: "AXSheet", subrole: nil,
+                                                buttonTitles: [button + "…"]) == .unknown)
+        #expect(!DialogWindowSemantics.looksLikeFileDialog(title: nil, role: "AXWindow", subrole: "AXStandardWindow",
+                                                          buttonTitles: [button]))
+    }
+
     @Test("Window matching prefers dialog-like candidates with near-identical frames")
     func windowMatchingPrefersDialogSignals() {
         let score = DialogWindowSemantics.matchScore(

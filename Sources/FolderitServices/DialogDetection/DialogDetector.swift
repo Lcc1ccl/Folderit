@@ -1,3 +1,4 @@
+import ApplicationServices
 import Dispatch
 import FolderitDomain
 import Foundation
@@ -16,6 +17,8 @@ public final class DialogDetector: DialogDetecting {
     private var firstMissingObservation: ContinuousClock.Instant?
     private var fastPollingDeadline: Date?
     private var activePollingInterval: TimeInterval = 0.5
+    private var isPolling = false
+    private let windowTracker = AXDialogWindowTracker()
 
     public init(
         frontAppMonitor: FrontAppMonitor,
@@ -45,6 +48,7 @@ public final class DialogDetector: DialogDetecting {
         timer = nil
         currentDialog = nil
         firstMissingObservation = nil
+        windowTracker.stop()
         frontAppMonitor.stop()
         frontAppMonitor.onFrontAppChanged = nil
     }
@@ -65,6 +69,10 @@ public final class DialogDetector: DialogDetecting {
     }
 
     private func poll() {
+        guard !isPolling else { return }
+        isPolling = true
+        defer { isPolling = false }
+
         let frontmostApp = frontAppMonitor.currentApp
         let snapshots = snapshotProvider.snapshots(frontmostPID: frontmostApp?.processID)
         let observed = Self.firstDialog(in: snapshots) {
@@ -100,6 +108,9 @@ public final class DialogDetector: DialogDetecting {
         }
 
         currentDialog = candidate
+        windowTracker.track(dialog: candidate) { [weak self] in
+            self?.poll()
+        }
 
         Task {
             if let candidate {
@@ -161,5 +172,91 @@ public final class DialogDetector: DialogDetecting {
             accessibilitySubrole: candidate.accessibilitySubrole,
             allowedFileExtensions: candidate.allowedFileExtensions
         )
+    }
+}
+
+@MainActor
+private final class AXDialogWindowTracker {
+    private final class CallbackBox: @unchecked Sendable {
+        let trigger: @MainActor () -> Void
+        init(trigger: @escaping @MainActor () -> Void) {
+            self.trigger = trigger
+        }
+    }
+
+    private var observer: AXObserver?
+    private var runLoopSource: CFRunLoopSource?
+    private var trackedPID: pid_t?
+    private var trackedDialogID: String?
+    private var callbackBox: CallbackBox?
+
+    func track(dialog: DialogContext?, onEvent: @escaping @MainActor () -> Void) {
+        guard let dialog else {
+            stop()
+            return
+        }
+
+        if trackedPID == dialog.ownerPID, trackedDialogID == dialog.id, observer != nil {
+            return
+        }
+
+        stop()
+
+        guard AXIsProcessTrusted() else { return }
+
+        var createdObserver: AXObserver?
+        let status = AXObserverCreate(dialog.ownerPID, { _, _, _, refcon in
+            guard let refcon else { return }
+            let box = Unmanaged<CallbackBox>.fromOpaque(refcon).takeUnretainedValue()
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { box.trigger() }
+            } else {
+                DispatchQueue.main.async { box.trigger() }
+            }
+        }, &createdObserver)
+
+        guard status == .success, let observer = createdObserver else { return }
+
+        let box = CallbackBox(trigger: onEvent)
+        let refcon = Unmanaged.passUnretained(box).toOpaque()
+        let appElement = AXUIElementCreateApplication(dialog.ownerPID)
+        AXObserverAddNotification(observer, appElement, kAXFocusedWindowChangedNotification as CFString, refcon)
+
+        if let panel = StandardFilePanel.focused(pid: dialog.ownerPID) {
+            var targets = [panel.root]
+            if panel.window != panel.root {
+                targets.append(panel.window)
+            }
+            let notifications = [
+                kAXMovedNotification as CFString,
+                kAXResizedNotification as CFString,
+                kAXUIElementDestroyedNotification as CFString,
+            ]
+            for element in targets {
+                for notification in notifications {
+                    AXObserverAddNotification(observer, element, notification, refcon)
+                }
+            }
+        }
+
+        let source = AXObserverGetRunLoopSource(observer)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+
+        self.observer = observer
+        self.runLoopSource = source
+        self.trackedPID = dialog.ownerPID
+        self.trackedDialogID = dialog.id
+        self.callbackBox = box
+    }
+
+    func stop() {
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        runLoopSource = nil
+        observer = nil
+        trackedPID = nil
+        trackedDialogID = nil
+        callbackBox = nil
     }
 }

@@ -1,4 +1,5 @@
 import CryptoKit
+import FolderitDomain
 import Foundation
 
 public struct FolderitRelease: Codable, Equatable, Sendable {
@@ -237,15 +238,15 @@ private enum FeedError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidSource: "无法读取更新源。"
-        case .invalidManifest: "更新清单格式无效。"
-        case .invalidArchiveURL: "更新包地址无效。"
-        case .tooLarge: "更新文件超过大小限制。"
-        case .http(let status): "更新源返回 HTTP \(status)。"
-        case .checksumMismatch: "更新包校验失败，请重新检查更新。"
-        case .invalidBundle: "更新包内容与清单不符。"
-        case .archiveToolFailed(let detail): "更新包解压失败。\n\(detail)"
-        case .cleanup(let error, let cleanupError): "\(error)\n清理临时更新文件失败。\n\(cleanupError)"
+        case .invalidSource: FolderitLanguage.current.text("update.invalidSource")
+        case .invalidManifest: FolderitLanguage.current.text("update.invalidManifest")
+        case .invalidArchiveURL: FolderitLanguage.current.text("update.invalidArchiveURL")
+        case .tooLarge: FolderitLanguage.current.text("update.tooLarge")
+        case .http(let status): FolderitLanguage.current.text("update.http", status)
+        case .checksumMismatch: FolderitLanguage.current.text("update.checksumMismatch")
+        case .invalidBundle: FolderitLanguage.current.text("update.invalidBundle")
+        case .archiveToolFailed(let detail): FolderitLanguage.current.text("update.archiveToolFailed", detail)
+        case .cleanup(let error, let cleanupError): FolderitLanguage.current.text("update.cleanup", error, cleanupError)
         }
     }
 }

@@ -1,3 +1,4 @@
+import FolderitDomain
 import AppKit
 import FolderitServices
 
@@ -31,14 +32,34 @@ struct AppPreferences {
         self.defaults = defaults
         defaults.register(defaults: [
             "automaticallyNavigate": true,
+            "showsAutoNavigationEcho": true,
+            "doubleTapOptionEnabled": true,
+            "finderTypeSearch": true,
             "showsMenuBarIcon": true,
             "automaticallyCheckForUpdates": true,
+            "glassTransparency": 0.65,
+            "overlayHorizontalPlacement": OverlayHorizontalPlacement.leading.rawValue,
         ])
     }
 
     var automaticallyNavigate: Bool {
         get { defaults.bool(forKey: "automaticallyNavigate") }
         nonmutating set { defaults.set(newValue, forKey: "automaticallyNavigate") }
+    }
+
+    var showsAutoNavigationEcho: Bool {
+        get { defaults.bool(forKey: "showsAutoNavigationEcho") }
+        nonmutating set { defaults.set(newValue, forKey: "showsAutoNavigationEcho") }
+    }
+
+    var doubleTapOptionEnabled: Bool {
+        get { defaults.bool(forKey: "doubleTapOptionEnabled") }
+        nonmutating set { defaults.set(newValue, forKey: "doubleTapOptionEnabled") }
+    }
+
+    var finderTypeSearch: Bool {
+        get { defaults.bool(forKey: "finderTypeSearch") }
+        nonmutating set { defaults.set(newValue, forKey: "finderTypeSearch") }
     }
 
     var dismissedWelcome: Bool {
@@ -64,6 +85,27 @@ struct AppPreferences {
     var searchOverlayPosition: SearchOverlayPosition {
         get { defaults.string(forKey: "searchOverlayPosition").flatMap(SearchOverlayPosition.init(rawValue:)) ?? .vertical }
         nonmutating set { defaults.set(newValue.rawValue, forKey: "searchOverlayPosition") }
+    }
+
+    var glassTransparency: Double {
+        get {
+            guard defaults.object(forKey: "glassTransparency") != nil else { return 0.65 }
+            return min(max(defaults.double(forKey: "glassTransparency"), 0), 1)
+        }
+        nonmutating set { defaults.set(min(max(newValue, 0), 1), forKey: "glassTransparency") }
+    }
+
+    var overlayHorizontalPlacement: OverlayHorizontalPlacement {
+        get {
+            defaults.string(forKey: "overlayHorizontalPlacement")
+                .flatMap(OverlayHorizontalPlacement.init(rawValue:)) ?? .leading
+        }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: "overlayHorizontalPlacement") }
+    }
+
+    var language: FolderitLanguage {
+        get { FolderitLanguage.selection(in: defaults) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: FolderitLanguage.preferenceKey) }
     }
 
     var pinnedDirectories: [URL] {

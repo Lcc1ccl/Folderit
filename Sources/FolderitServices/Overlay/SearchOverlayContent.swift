@@ -1,19 +1,22 @@
+import AppKit
 import CoreGraphics
+import FolderitDomain
 import Foundation
 
 public enum SearchOverlayStatus: Equatable, Sendable {
     case prompt, noResults, searching, navigating, finderUnavailable
     case searchFailed(String), navigationFailed(String), recentsUnavailable(String)
+    case finderSearchStatus(String)
 
-    var message: String {
+    func message(in language: FolderitLanguage) -> String {
         switch self {
-        case .prompt: "输入名称，搜索此 Mac 上的位置"
-        case .noResults: "没有匹配项，试试更短的名称"
-        case .searching: "正在搜索此 Mac…"
-        case .navigating: "正在定位…"
-        case .finderUnavailable: "无法读取 Finder 窗口，可输入名称搜索"
-        case let .recentsUnavailable(reason): "无法读取最近目录。\(reason)"
-        case let .searchFailed(message), let .navigationFailed(message): message
+        case .prompt: language.text("search.prompt")
+        case .noResults: language.text("search.noResults")
+        case .searching: language.text("search.searching")
+        case .navigating: language.text("search.navigating")
+        case .finderUnavailable: language.text("search.finderUnavailable")
+        case let .recentsUnavailable(reason): language.text("search.recentsUnavailable", reason)
+        case let .searchFailed(message), let .navigationFailed(message), let .finderSearchStatus(message): message
         }
     }
 
@@ -26,7 +29,16 @@ public enum SearchOverlayStatus: Equatable, Sendable {
 }
 
 enum SearchRow: Equatable {
-    case heading(String)
+    enum Section: String {
+        case pinned = "search.section.pinned"
+        case finder = "search.section.finder"
+        case recents = "search.section.recents"
+        case results = "search.section.results"
+        case currentDirectory = "search.section.currentDirectory"
+        case otherLocations = "search.section.otherLocations"
+    }
+
+    case heading(Section)
     case item(URL)
 
     var url: URL? {
@@ -43,22 +55,37 @@ public struct SearchOverlayResults: Equatable {
     public let pinned: [URL]
     public let finder: [URL]
     public let bottom: [URL]
+    private let inFinder: Bool
 
     public init(query: String, pinned: [URL], finder: [URL], recent: [URL], hits: [URL]) {
+        self.init(query: query, pinned: pinned,
+                  finder: finder.filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) },
+                  bottom: query.isEmpty ? recent : hits, inFinder: false)
+    }
+
+    init(query: String, currentDirectory: [URL], otherLocations: [URL]) {
+        self.init(query: query, pinned: [], finder: currentDirectory, bottom: otherLocations, inFinder: true)
+    }
+
+    private init(query: String, pinned: [URL], finder: [URL], bottom: [URL], inFinder: Bool) {
         self.query = query
+        self.inFinder = inFinder
         var seen = Set<String>()
         func distinct(_ urls: [URL]) -> [URL] {
             urls.filter { seen.insert($0.standardizedFileURL.path).inserted }
         }
         self.pinned = distinct(pinned)
-        self.finder = distinct(finder.filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) })
-        self.bottom = distinct(query.isEmpty ? recent : hits)
+        self.finder = distinct(finder)
+        self.bottom = distinct(bottom)
     }
 
     var rows: [SearchRow] {
         var rows = [SearchRow]()
-        for (title, items) in [("已钉住", pinned), ("Finder 窗口", finder), (query.isEmpty ? "最近目录" : "搜索结果", bottom)] where !items.isEmpty {
-            rows.append(.heading(title))
+        let sections: [(SearchRow.Section, [URL])] = inFinder
+            ? [(.currentDirectory, finder), (.otherLocations, bottom)]
+            : [(.pinned, pinned), (.finder, finder), (query.isEmpty ? .recents : .results, bottom)]
+        for (section, items) in sections where !items.isEmpty {
+            rows.append(.heading(section))
             rows.append(contentsOf: items.map(SearchRow.item))
         }
         return rows
@@ -74,6 +101,20 @@ public enum SearchOverlayPosition: String, Sendable {
     case vertical, horizontal
 }
 
+public enum OverlayHorizontalPlacement: String, CaseIterable, Identifiable, Sendable {
+    case leading
+    case centered
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .leading: "靠左"
+        case .centered: "居中"
+        }
+    }
+}
+
 struct SearchOverlayPlacement {
     static let preferredWidth: CGFloat = 352
     let frame: CGRect
@@ -82,11 +123,13 @@ struct SearchOverlayPlacement {
     /// Pick the edge using the available space rather than the result count. The search
     /// field stays under the pointer as typing changes the height of the list.
     init(dialog: CGRect, screen: CGRect, position: SearchOverlayPosition = .vertical,
-         desiredHeight: CGFloat = .greatestFiniteMagnitude) {
+         desiredHeight: CGFloat = .greatestFiniteMagnitude,
+         horizontalPlacement: OverlayHorizontalPlacement = .leading) {
         let gap: CGFloat = 5
         let minimumHeight: CGFloat = 150
         let width = min(Self.preferredWidth, screen.width)
-        let x = min(max(dialog.minX, screen.minX), screen.maxX - width)
+        let preferredX = horizontalPlacement == .centered ? (dialog.midX - width / 2) : dialog.minX
+        let x = min(max(preferredX, screen.minX), screen.maxX - width)
         let bottomEdge = min(dialog.minY - gap, screen.maxY)
         let topEdge = max(dialog.maxY + gap, screen.minY)
         let below = bottomEdge - screen.minY
@@ -118,9 +161,94 @@ struct SearchOverlayPlacement {
         }
     }
 
+    init?(finder: CGRect, screen: CGRect) {
+        let visible = finder.intersection(screen)
+        guard visible.width >= 174, visible.height >= 68 else { return nil }
+        let inset = visible.insetBy(dx: 12, dy: 12)
+        let width = min(Self.preferredWidth, inset.width)
+        frame = CGRect(x: inset.maxX - width, y: inset.minY, width: width, height: inset.height)
+        fieldAtTop = false
+    }
+
     func fittingHeight(_ desired: CGFloat) -> CGRect {
         let height = min(frame.height, desired)
         return CGRect(x: frame.minX, y: fieldAtTop ? frame.maxY - height : frame.minY,
                       width: frame.width, height: height)
+    }
+}
+
+/// Detects a clean double-tap of the Option key without mixing shortcut chords or character input.
+public struct OptionTapDetector: Sendable {
+    private let maxTapDuration: TimeInterval
+    private let maxDoubleTapInterval: TimeInterval
+    private var isOptionDown = false
+    private var contaminated = false
+    private var currentPressStart: TimeInterval?
+    private var lastCleanTapUpTimestamp: TimeInterval?
+
+    public init(maxTapDuration: TimeInterval = 0.28, maxDoubleTapInterval: TimeInterval = 0.32) {
+        self.maxTapDuration = maxTapDuration
+        self.maxDoubleTapInterval = maxDoubleTapInterval
+    }
+
+    public mutating func recordNonModifierEvent() {
+        contaminated = true
+        currentPressStart = nil
+        lastCleanTapUpTimestamp = nil
+    }
+
+    public mutating func reset() {
+        isOptionDown = false
+        contaminated = false
+        currentPressStart = nil
+        lastCleanTapUpTimestamp = nil
+    }
+
+    public mutating func handleFlagsChanged(_ flags: NSEvent.ModifierFlags, timestamp: TimeInterval) -> Bool {
+        let relevant = flags.intersection([.option, .command, .control, .shift])
+
+        if relevant.contains(.command) || relevant.contains(.control) || relevant.contains(.shift) {
+            isOptionDown = false
+            contaminated = true
+            currentPressStart = nil
+            lastCleanTapUpTimestamp = nil
+            return false
+        }
+
+        if relevant == .option {
+            if !contaminated && !isOptionDown {
+                isOptionDown = true
+                currentPressStart = timestamp
+            }
+            return false
+        }
+
+        // All relevant modifiers released
+        defer {
+            isOptionDown = false
+            contaminated = false
+            currentPressStart = nil
+        }
+
+        guard isOptionDown, !contaminated, let pressStart = currentPressStart else {
+            lastCleanTapUpTimestamp = nil
+            return false
+        }
+
+        let duration = timestamp - pressStart
+        guard duration >= 0, duration <= maxTapDuration else {
+            lastCleanTapUpTimestamp = nil
+            return false
+        }
+
+        if let previousUp = lastCleanTapUpTimestamp,
+           timestamp - previousUp >= 0,
+           timestamp - previousUp <= maxDoubleTapInterval {
+            reset()
+            return true
+        }
+
+        lastCleanTapUpTimestamp = timestamp
+        return false
     }
 }

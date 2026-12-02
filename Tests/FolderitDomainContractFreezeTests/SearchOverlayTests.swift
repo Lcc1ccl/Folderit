@@ -12,9 +12,9 @@ struct SearchOverlayTests {
         let file = finder[0].appendingPathComponent("Work.txt", isDirectory: false)
         let rows = SearchOverlayResults(query: "Work", pinned: [], finder: finder + [finder[0]], recent: [],
                                         hits: [finder[7], file, file]).rows
-        #expect(rows == [.heading("Finder 窗口")] + finder.map(SearchRow.item) + [.heading("搜索结果"), .item(file)])
+        #expect(rows == [.heading(.finder)] + finder.map(SearchRow.item) + [.heading(.results), .item(file)])
         #expect(SearchOverlayResults(query: "Work", pinned: [], finder: [], recent: [], hits: [file]).rows
-                == [.heading("搜索结果"), .item(file)])
+                == [.heading(.results), .item(file)])
         #expect(SearchOverlayResults(query: "", pinned: [], finder: [], recent: [], hits: []).rows.isEmpty)
     }
 
@@ -27,10 +27,10 @@ struct SearchOverlayTests {
             SearchOverlayResults(query: query, pinned: [pin], finder: [pin, finder],
                                  recent: [pin, finder, recent], hits: query == "post" ? [finder, file] : [])
         }
-        #expect(results("").rows == [.heading("已钉住"), .item(pin), .heading("Finder 窗口"), .item(finder),
-                                       .heading("最近目录"), .item(recent)])
-        #expect(results("post").rows == [.heading("已钉住"), .item(pin), .heading("Finder 窗口"), .item(finder),
-                                          .heading("搜索结果"), .item(file)])
+        #expect(results("").rows == [.heading(.pinned), .item(pin), .heading(.finder), .item(finder),
+                                       .heading(.recents), .item(recent)])
+        #expect(results("post").rows == [.heading(.pinned), .item(pin), .heading(.finder), .item(finder),
+                                          .heading(.results), .item(file)])
         #expect(results("post").firstMatch == finder)
         #expect(results("xyz").firstMatch == nil)
         #expect(results("deli").firstMatch == pin)
@@ -85,6 +85,19 @@ struct SearchOverlayTests {
         #expect(!fallback.frame.intersects(wide) && screen.contains(fallback.frame))
     }
 
+    @Test("Alignment applies to vertical placement while horizontal mode still follows the dialog side")
+    func attachmentAndAlignmentPreferencesWorkTogether() {
+        let screen = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+        let dialog = CGRect(x: 400, y: 360, width: 700, height: 300)
+        let vertical = SearchOverlayPlacement(dialog: dialog, screen: screen, position: .vertical,
+                                              horizontalPlacement: .centered)
+        let horizontal = SearchOverlayPlacement(dialog: dialog, screen: screen, position: .horizontal,
+                                                horizontalPlacement: .centered)
+        #expect(vertical.frame.midX == dialog.midX)
+        #expect(horizontal.frame.minX == dialog.maxX + 5)
+        #expect(!vertical.frame.intersects(dialog) && !horizontal.frame.intersects(dialog))
+    }
+
     @Test("A visible search panel repositions without collapsing when switched to horizontal",
           .enabled(if: ProcessInfo.processInfo.environment["FOLDERIT_LIVE_OVERLAY"] == "1"))
     @MainActor func nativePositionSwitch() throws {
@@ -101,7 +114,9 @@ struct SearchOverlayTests {
         show(at: anchor)
         let panel = try #require(app.windows.first { $0.title == "Folderit" && $0.isVisible })
         #expect(panel.frame.maxY == anchor.minY - 5)
-        let field = try #require(panel.contentView?.subviews.compactMap { $0 as? NSSearchField }.first)
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { descendants($0) } }
+        let content = try #require(panel.contentView)
+        let field = try #require(descendants(content).compactMap { $0 as? NSSearchField }.first)
         #expect(field.accessibilityPerformPress())
         let folder = URL(fileURLWithPath: "/Fixture/Deliveries", isDirectory: true)
         overlay.update(results: .init(query: "", pinned: [], finder: [folder], recent: [], hits: []), status: nil)
@@ -124,6 +139,7 @@ struct SearchOverlayTests {
         app.finishLaunching()
         let screen = try #require(NSScreen.main)
         let overlay = SearchOverlayController()
+        overlay.updateLanguage(.simplifiedChinese)
         let target = URL(fileURLWithPath: "/Fixture/Deliveries", isDirectory: true)
         let file = target.appendingPathComponent("draft.txt", isDirectory: false)
         var pinned = [URL]()
@@ -143,6 +159,7 @@ struct SearchOverlayTests {
         let content = try #require(panel.contentView)
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { descendants($0) } }
         let field = try #require(descendants(content).compactMap { $0 as? NSSearchField }.first)
+        #expect(field.placeholderString == "搜索文件或文件夹")
         #expect(field.accessibilityPerformPress())
         refresh()
         let table = try #require(descendants(content).compactMap { $0 as? NSTableView }.first)
@@ -215,6 +232,10 @@ struct SearchOverlayTests {
         try hover(true, row: 2)
         #expect(try controls(in: 2).count == 1)
         #expect(table.selectedRow == 1)
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        overlay.updateLanguage(.spanish)
+        #expect(field.placeholderString == "Buscar archivos o carpetas")
+        #expect(table.selectedRow == 1)
         let choose = try #require(try controls(in: 1).first { $0.accessibilityLabel() == "Deliveries" })
         choose.performClick(nil)
         #expect(navigations == [target])
@@ -250,5 +271,117 @@ struct SearchOverlayTests {
             let placement = SearchOverlayPlacement(dialog: dialog, screen: screen, desiredHeight: 330)
             #expect(screen.contains(placement.frame))
         }
+    }
+
+    @Test("Double-tapping Option cleanly toggles focus while chords and holds are ignored")
+    func optionTapDetectorBehavior() {
+        var detector = OptionTapDetector()
+        func step(_ flags: NSEvent.ModifierFlags, _ t: TimeInterval) -> Bool {
+            detector.handleFlagsChanged(flags, timestamp: t)
+        }
+
+        #expect(!step([.option], 1.00))
+        #expect(!step([], 1.08))
+        #expect(!step([.option], 1.18))
+        #expect(step([], 1.25))
+
+        #expect(!step([.option], 2.00))
+        #expect(!step([], 2.40))
+        #expect(!step([.option], 2.45))
+        #expect(!step([], 2.50))
+
+        #expect(!step([.option], 3.00))
+        detector.recordNonModifierEvent()
+        #expect(!step([], 3.05))
+        #expect(!step([.option], 3.12))
+        #expect(!step([], 3.18))
+
+        #expect(!step([.command, .option], 4.00))
+        #expect(!step([.option], 4.05))
+        #expect(!step([], 4.10))
+        #expect(!step([.option], 4.16))
+        #expect(!step([], 4.22))
+    }
+
+    @Test("Liquid glass radii, auto-navigation echo, and Option+1 shortcut stay consistent",
+          .enabled(if: ProcessInfo.processInfo.environment["FOLDERIT_LIVE_OVERLAY"] == "1"))
+    @MainActor func liquidGlassAndShortcuts() throws {
+        let app = NSApplication.shared
+        app.finishLaunching()
+        let screen = try #require(NSScreen.main)
+        let overlay = SearchOverlayController()
+        let first = URL(fileURLWithPath: "/Fixture/Alpha", isDirectory: true)
+        let second = URL(fileURLWithPath: "/Fixture/Bravo", isDirectory: true)
+        var selections = [URL]()
+        overlay.onSelect = { selections.append($0) }
+        overlay.show(dialog: .init(id: "liquid-test", ownerPID: getpid(), windowID: 0,
+                                   frame: .init(x: screen.frame.midX - 180, y: screen.frame.midY, width: 360, height: 160),
+                                   kind: .openPanel, appBundleID: "fixture"))
+        defer { overlay.hide() }
+
+        #expect(overlay.surfaceCornerRadiusForTesting == 22)
+        overlay.showAutoNavigationEcho(for: first)
+        #expect(overlay.isEchoVisibleForTesting)
+        #expect(overlay.echoTextForTesting == "已跟随至「Alpha」")
+
+        overlay.toggleKeyboardFocus()
+        #expect(overlay.isExpanded)
+        #expect(!overlay.isEchoVisibleForTesting)
+        #expect(overlay.surfaceCornerRadiusForTesting == 20)
+
+        overlay.update(results: .init(query: "", pinned: [first], finder: [second], recent: [], hits: []), status: nil)
+
+        let panel = try #require(app.windows.first { $0.title == "Folderit" && $0.isVisible })
+        let content = try #require(panel.contentView)
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { descendants($0) } }
+        let field = try #require(descendants(content).compactMap { $0 as? NSSearchField }.first)
+
+        let shortcut = try #require(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.option],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: panel.windowNumber,
+            context: nil,
+            characters: "¡",
+            charactersIgnoringModifiers: "1",
+            isARepeat: false,
+            keyCode: 18
+        ))
+        panel.sendEvent(shortcut)
+        #expect(selections == [first])
+        #expect(field.stringValue.isEmpty)
+
+        overlay.collapse()
+        #expect(!overlay.isExpanded)
+        #expect(overlay.surfaceCornerRadiusForTesting == 22)
+
+        let expectedGlassAt85 = !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        #expect(overlay.isShortcutHintVisibleForTesting)
+        overlay.applyStylePreferences(glassTransparency: 0.0, horizontalPlacement: .centered, showsShortcutHint: false)
+        #expect(!overlay.usesGlassForTesting)
+        #expect(overlay.glassTransparencyForTesting == 0.0)
+        #expect(!overlay.isShortcutHintVisibleForTesting)
+
+        overlay.applyStylePreferences(glassTransparency: 0.85, horizontalPlacement: .leading, showsShortcutHint: true)
+        #expect(overlay.usesGlassForTesting == expectedGlassAt85)
+        #expect(abs(overlay.glassTransparencyForTesting - 0.85) < 0.001)
+        #expect(overlay.isShortcutHintVisibleForTesting)
+    }
+
+    @Test("Centered horizontal placement centers under wide dialogs and clamps to screen bounds")
+    func centeredHorizontalPlacement() {
+        let screen = CGRect(x: 0, y: 24, width: 1200, height: 800)
+        let centeredDialog = CGRect(x: 200, y: 300, width: 600, height: 320)
+        let centered = SearchOverlayPlacement(dialog: centeredDialog, screen: screen, desiredHeight: 44, horizontalPlacement: .centered)
+        #expect(centered.frame.midX == centeredDialog.midX)
+
+        let edgeDialog = CGRect(x: 10, y: 300, width: 200, height: 320)
+        let clampedLeading = SearchOverlayPlacement(dialog: edgeDialog, screen: screen, desiredHeight: 44, horizontalPlacement: .centered)
+        #expect(clampedLeading.frame.minX == screen.minX)
+
+        let rightEdgeDialog = CGRect(x: 1050, y: 300, width: 200, height: 320)
+        let clampedTrailing = SearchOverlayPlacement(dialog: rightEdgeDialog, screen: screen, desiredHeight: 44, horizontalPlacement: .centered)
+        #expect(clampedTrailing.frame.maxX == screen.maxX)
     }
 }

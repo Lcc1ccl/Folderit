@@ -53,4 +53,19 @@ Record each applicable scenario separately. Use PASS, FAIL, NOT RUN, UNSUPPORTED
 - Unsupported or untested cases:
 - Failures and follow-up:
 
+## Finder 键入搜索验收
+
+在 macOS 14 和当前测试机分别运行。用单独的测试文件夹准备同名的本地和外部文件，并打开两个指向同一目录的标签页。
+
+| 场景 | 预期 |
+|---|---|
+| 文件区连打 `ab`，再用拼音输入「封面」 | 首键现框，搜索词无重字。候选期的方向键、空格、回车、Esc 交给输入法。 |
+| 列表、图标、分栏和画廊中悬停屏外项目 | 项目滚入可视区并高亮。输入焦点及原选择保留，分栏中的文件夹悬停不改变浏览目录。 |
+| 悬停并点击外部同名行 | 悬停时保留目录。点击后原活动标签页打开精确父目录并选中目标。 |
+| 搜索时切换同路径标签、点击 Finder、撤权或移走文件 | 过期请求失效。对已移走项目报告实际错误。 |
+| 未索引目录、网络卷、大目录 | 当前目录能独立返回可访问的直接子项。分别记录本地与网络的首键和预览延迟。 |
+| 重命名、Finder 搜索、前往文件夹及系统文件面板 | 原生输入照常工作。按上表复测打开、保存和选择目录面板。 |
+
+可把含有 `File179.txt` 的测试文件夹置于 Finder 前台，运行 `FOLDERIT_LIVE_FINDER_FIXTURE=/absolute/fixture swift test --filter FinderTypeSearchTests.livePreviewAndFirstKey`。这项测试使用辅助功能和 Finder 进程级事件拦截。文件应从滚动区之外开始。
+
 A single application pass does not establish cross-application compatibility. Preview and historical tests are not live acceptance evidence.

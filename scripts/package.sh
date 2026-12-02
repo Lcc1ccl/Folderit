@@ -122,7 +122,7 @@ fi
 app="$stage/Folderit.app"
 resources="$app/Contents/Resources"
 executable="$app/Contents/MacOS/FolderitApp"
-mkdir -p "$app/Contents/MacOS" "$resources/zh-Hans.lproj" "$resources/Guide"
+mkdir -p "$app/Contents/MacOS" "$resources/Guide"
 
 flags=(-c release --scratch-path "${FOLDERIT_BUILD_DIR:-$PWD/.build}")
 if (( ${#architectures[@]} > 1 )); then
@@ -172,7 +172,20 @@ if [[ -n "$build_number" ]]; then
 fi
 plutil -lint "$plist"
 install -m 644 scripts/artwork/Folderit.icns "$resources"
-install -m 644 scripts/resources/zh-Hans.lproj/InfoPlist.strings "$resources/zh-Hans.lproj"
+language_count="$(plutil -extract CFBundleLocalizations raw -expect array "$plist")"
+for ((language_index = 0; language_index < language_count; language_index++)); do
+    language="$(plutil -extract "CFBundleLocalizations.$language_index" raw -expect string "$plist")"
+    mkdir -p "$resources/$language.lproj"
+    for table in Localizable.strings InfoPlist.strings; do
+        source="Sources/FolderitDomain/Resources/$language.lproj/$table"
+        if [[ ! -s "$source" ]]; then
+            echo "Missing localization resource: $source" >&2
+            exit 1
+        fi
+        plutil -lint -s "$source"
+        install -m 644 "$source" "$resources/$language.lproj/$table"
+    done
+done
 for asset in "${guide_assets[@]}"; do
     install -m 644 "scripts/resources/Guide/$asset" "$resources/Guide"
 done

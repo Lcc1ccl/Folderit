@@ -6,11 +6,13 @@ struct SettingsContent: View {
     @Bindable var state: SettingsWindowState
     let act: (SettingsAction) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var stateAnimation: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
 
     private var isSetup: Bool { state.page == .onboarding }
+    private var language: FolderitLanguage { state.language }
     private var canTry: Bool { state.permission?.accessibilityGranted == true }
 
     var body: some View {
@@ -19,12 +21,18 @@ struct SettingsContent: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: isSetup ? 24 : 20) {
                         if isSetup {
-                            SetupMasthead(mode: state.trialMode, playback: state.guidePlayback)
+                            SetupMasthead(
+                                mode: state.trialMode,
+                                playback: state.guidePlayback,
+                                glassTransparency: state.glassTransparency,
+                                language: language
+                            )
                                 .id("top")
                         } else {
                             settingsHeading
                                 .id("top")
                             generalSection
+                            appearanceSection
                         }
                         permissionSection
                             .id("permissions")
@@ -47,8 +55,11 @@ struct SettingsContent: View {
                 .onChange(of: state.page) { _, _ in reader.scrollTo("top", anchor: .top) }
             }
 
-            Divider()
             footer
+                .background(.bar)
+                .overlay(alignment: .top) {
+                    if contrast == .increased { Divider() }
+                }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .animation(stateAnimation, value: state.permission)
@@ -80,7 +91,7 @@ struct SettingsContent: View {
     private var capabilityStatus: some View {
         switch state.capabilityStatus {
         case .checking:
-            Text("正在检查系统权限…")
+            Text(language.text("settings.checkingPermissions"))
                 .font(.callout)
                 .foregroundStyle(.secondary)
         case .needsAccessibility:
@@ -89,7 +100,7 @@ struct SettingsContent: View {
                     .fill(Color(nsColor: FolderitPalette.disabledLabel))
                     .frame(width: 7, height: 7)
                     .accessibilityHidden(true)
-                Text("允许辅助功能后即可使用")
+                Text(language.text("settings.accessibilityNeeded"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -97,16 +108,16 @@ struct SettingsContent: View {
         case .available(let navigation):
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    StatusBadge(title: navigation == .enabled ? "自动定位已启用" : "自动定位未启用",
+                    StatusBadge(title: navigation == .enabled ? language.text("settings.capabilityOn") : language.text("settings.capabilityOff"),
                                 symbol: "circle.fill", isEnabled: navigation == .enabled)
                         .accessibilityIdentifier("settings.capability.navigation")
-                    StatusBadge(title: "文件搜索已启用", symbol: "circle.fill")
+                    StatusBadge(title: language.text("settings.searchOn"), symbol: "circle.fill")
                         .accessibilityIdentifier("settings.capability.search")
                 }
                 let explanation: String? = switch navigation {
                 case .enabled: nil
-                case .switchedOff: "可在「通用」中开启自动定位。"
-                case .finderUnavailable: "连接 Finder 后可自动定位。"
+                case .switchedOff: language.text("settings.enableInGeneral")
+                case .finderUnavailable: language.text("settings.connectForNavigation")
                 }
                 if let explanation {
                     Text(explanation)
@@ -119,26 +130,43 @@ struct SettingsContent: View {
 
     private var generalSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("通用")
+            sectionTitle(language.text("settings.general"))
             VStack(spacing: 0) {
+                HStack {
+                    Text(language.text("settings.language")).fontWeight(.medium)
+                    Spacer()
+                    Picker(language.text("settings.language"), selection: Binding(
+                        get: { state.languageSelection }, set: { act(.setLanguage($0)) }
+                    )) {
+                        ForEach(FolderitLanguage.allCases, id: \.self) { option in
+                            Text(option.optionTitle(in: language)).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                    .accessibilityIdentifier("settings.language")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
                 preferenceToggle(
-                    "自动定位到 Finder 目录", detail: "对话框打开时定位一次。关闭后，仍可手动搜索。",
+                    language.text("settings.autoNavigate"), detail: language.text("settings.autoNavigateDetail"),
                     isOn: Binding(get: { state.automaticNavigation }, set: { act(.setAutomaticNavigation($0)) })
                 )
-                .accessibilityHint("关闭后仍可使用文件搜索。")
+                .accessibilityHint(language.text("settings.autoNavigateHint"))
                 .accessibilityIdentifier("settings.automaticNavigation")
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
 
                 settingsDivider
                 HStack {
-                    Text("窗口跟随位置").fontWeight(.medium)
+                    Text(language.text("settings.overlayPosition")).fontWeight(.medium)
                     Spacer()
-                    Picker("窗口跟随位置", selection: Binding(
+                    Picker(language.text("settings.overlayPosition"), selection: Binding(
                         get: { state.searchOverlayPosition }, set: { act(.setSearchOverlayPosition($0)) }
                     )) {
-                        Text("纵向（上下）").tag(SearchOverlayPosition.vertical)
-                        Text("横向（左右）").tag(SearchOverlayPosition.horizontal)
+                        Text(language.text("settings.vertical")).tag(SearchOverlayPosition.vertical)
+                        Text(language.text("settings.horizontal")).tag(SearchOverlayPosition.horizontal)
                     }
                     .labelsHidden()
                     .frame(width: 120)
@@ -148,22 +176,52 @@ struct SettingsContent: View {
                 .padding(.vertical, 11)
 
                 settingsDivider
+                preferenceToggle(
+                    language.text("settings.echo"), detail: language.text("settings.echoDetail"),
+                    isOn: Binding(get: { state.showsAutoNavigationEcho }, set: { act(.setAutoNavigationEcho($0)) })
+                )
+                .disabled(!state.automaticNavigation)
+                .opacity(state.automaticNavigation ? 1 : 0.55)
+                .accessibilityIdentifier("settings.autoNavigationEcho")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
+                preferenceToggle(
+                    language.text("settings.doubleOption"), detail: language.text("settings.doubleOptionDetail"),
+                    isOn: Binding(get: { state.doubleTapOptionEnabled }, set: { act(.setDoubleTapOption($0)) })
+                )
+                .accessibilityIdentifier("settings.doubleTapOption")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
+                preferenceToggle(
+                    language.text("settings.finderTypeSearch"), detail: state.finderTypeSearchProblem,
+                    isOn: Binding(get: { state.finderTypeSearchEnabled }, set: { act(.setFinderTypeSearch($0)) })
+                )
+                .accessibilityHint(language.text("settings.finderTypeSearchHint"))
+                .accessibilityIdentifier("settings.finderTypeSearch")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
                 VStack(alignment: .leading, spacing: 8) {
                     preferenceToggle(
-                        "登录时启动", isOn: Binding(get: { state.loginItemEnabled }, set: { act(.setLoginItem($0)) }),
+                        language.text("settings.launchAtLogin"), isOn: Binding(get: { state.loginItemEnabled }, set: { act(.setLoginItem($0)) }),
                         pending: state.loginItemRequiresApproval
                     )
                     .accessibilityIdentifier("settings.loginItem")
                     if state.loginItemRequiresApproval {
                         HStack {
-                            Text("需要在系统设置中批准。")
-                            Button("打开登录项设置") { act(.openLoginItems) }
+                            Text(language.text("settings.loginApproval"))
+                            Button(language.text("settings.openLoginItems")) { act(.openLoginItems) }
                                 .buttonStyle(.link)
                         }
                         .font(.callout)
                     }
-                    if let message = state.loginItemMessage {
-                        Text(message)
+                    if let detail = state.loginItemErrorDetail {
+                        Text(language.text("settings.loginError", detail))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -174,24 +232,77 @@ struct SettingsContent: View {
 
                 settingsDivider
                 preferenceToggle(
-                    "显示菜单栏图标", detail: "隐藏后，可从 Finder 或 Spotlight 打开 Folderit 设置。",
+                    language.text("settings.menuBarIcon"), detail: language.text("settings.menuBarIconDetail"),
                     isOn: Binding(get: { state.showsMenuBarIcon }, set: { act(.setMenuBarIcon($0)) })
                 )
-                .accessibilityHint("隐藏后打开 Folderit 即可回到设置。")
+                .accessibilityHint(language.text("settings.menuBarIconHint"))
                 .accessibilityIdentifier("settings.menuBarIcon")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+            }
+            .background(rowSurface)
+        }
+    }
+
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            sectionTitle(language.text("settings.appearanceSection"))
+            VStack(spacing: 0) {
+                HStack {
+                    Text(language.text("settings.appearance")).fontWeight(.medium)
+                    Spacer()
+                    Picker(language.text("settings.appearance"), selection: Binding(get: { state.appearance }, set: { act(.setAppearance($0)) })) {
+                        ForEach(FolderitAppearance.allCases) { option in
+                            Text(language.text(option == .system ? "settings.appearanceSystem" : (option == .light ? "settings.appearanceLight" : "settings.appearanceDark"))).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                    .accessibilityIdentifier("settings.appearance")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+
+                settingsDivider
+                HStack(spacing: 12) {
+                    Text(language.text("settings.glassTransparency")).fontWeight(.medium)
+                    Spacer()
+                    Text(transparencyValueLabel)
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Slider(
+                        value: Binding(get: { state.glassTransparency }, set: { act(.setGlassTransparency($0)) }),
+                        in: 0...1
+                    )
+                    .frame(width: 170)
+                    .tint(Color(nsColor: FolderitPalette.accent))
+                    .disabled(reduceTransparency)
+                    .accessibilityLabel(language.text("settings.glassTransparency"))
+                    .accessibilityValue(transparencyValueLabel)
+                    .accessibilityIdentifier("settings.glassTransparency")
+                }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
 
                 settingsDivider
                 HStack {
-                    Text("外观").fontWeight(.medium)
+                    Text(language.text("settings.horizontalPlacement")).fontWeight(.medium)
                     Spacer()
-                    Picker("外观", selection: Binding(get: { state.appearance }, set: { act(.setAppearance($0)) })) {
-                        ForEach(FolderitAppearance.allCases) { Text($0.title).tag($0) }
+                    Picker(
+                        language.text("settings.horizontalPlacement"),
+                        selection: Binding(
+                            get: { state.horizontalPlacement },
+                            set: { act(.setHorizontalPlacement($0)) }
+                        )
+                    ) {
+                        ForEach(OverlayHorizontalPlacement.allCases) { option in
+                            Text(language.text(option == .leading ? "settings.leading" : "settings.centered")).tag(option)
+                        }
                     }
+                    .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 120)
-                    .accessibilityIdentifier("settings.appearance")
+                    .frame(width: 140)
+                    .accessibilityIdentifier("settings.horizontalPlacement")
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
@@ -200,18 +311,16 @@ struct SettingsContent: View {
         }
     }
 
+    private var transparencyValueLabel: String {
+        if reduceTransparency { return language.text("settings.reduceTransparency") }
+        if state.glassTransparency <= 0.02 { return language.text("settings.opaque") }
+        return "\(Int((state.glassTransparency * 100).rounded()))%"
+    }
+
     private func preferenceToggle(
         _ title: String, detail: String? = nil, isOn: Binding<Bool>, pending: Bool = false
     ) -> some View {
-        let green = Color(nsColor: FolderitPalette.enabledLabel)
-        let enabled = isOn.wrappedValue
-        let status =
-            switch (pending, enabled) {
-            case (true, _): "待批准"
-            case (false, true): "开启"
-            case (false, false): "关闭"
-            }
-        return Toggle(isOn: isOn) {
+        Toggle(isOn: isOn) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).fontWeight(.medium)
@@ -223,14 +332,16 @@ struct SettingsContent: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(status)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(enabled && !pending ? green : .secondary)
-                    .fixedSize()
-                    .accessibilityHidden(true)
+                if pending {
+                    Text(language.text("settings.pending"))
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
             }
         }
-        .toggleStyle(SettingsSwitch())
+        .toggleStyle(.switch)
+        .tint(Color(nsColor: FolderitPalette.accent))
         .accessibilityLabel(title)
     }
 
@@ -240,10 +351,10 @@ struct SettingsContent: View {
         let update = state.softwareUpdate
         let canCheck = update != .unavailable
         return VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("软件更新")
+            sectionTitle(language.text("settings.updates"))
             VStack(spacing: 0) {
                 preferenceToggle(
-                    "自动检查更新",
+                    language.text("settings.autoUpdates"),
                     isOn: Binding(
                         get: { state.automaticallyCheckForUpdates },
                         set: { act(.setAutomaticUpdateChecks($0)) }
@@ -259,13 +370,13 @@ struct SettingsContent: View {
                 HStack(spacing: 12) {
                     softwareUpdateFeedback
                     Spacer(minLength: 0)
-                    Button("检查更新…") { act(.checkForUpdates) }
-                        .buttonStyle(.bordered)
+                    Button(language.text("settings.checkUpdates")) { act(.checkForUpdates) }
+                        .secondaryGlassButton()
                         .disabled(!canCheck || update.isInProgress)
                         .accessibilityIdentifier("settings.update.check")
                     if case .available = update {
-                        Button("安装并重启") { act(.installUpdate) }
-                            .buttonStyle(PrimarySettingsButton())
+                        Button(language.text("settings.installUpdate")) { act(.installUpdate) }
+                            .primaryGlassButton()
                             .accessibilityIdentifier("settings.update.install")
                     }
                 }
@@ -280,13 +391,13 @@ struct SettingsContent: View {
     private var softwareUpdateFeedback: some View {
         let update = state.softwareUpdate
         let message: String? = switch update {
-        case .unavailable: "当前安装无法使用应用内更新。"
+        case .unavailable: language.text("settings.updateUnavailable")
         case .idle: nil
-        case .checking: "正在检查更新…"
-        case .current: "已是最新版本"
-        case .available(let version, let build): "版本 \(version)（构建 \(build)）可用"
-        case .downloading: "正在下载更新…"
-        case .installing: "正在安装更新…"
+        case .checking: language.text("settings.updateChecking")
+        case .current: language.text("settings.updateCurrent")
+        case .available(let version, let build): language.text("settings.updateAvailable", version, build)
+        case .downloading: language.text("settings.updateDownloading")
+        case .installing: language.text("settings.updateInstalling")
         case .failed(let reason): reason
         }
 
@@ -307,18 +418,18 @@ struct SettingsContent: View {
 
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("关于 Folderit")
+            sectionTitle(language.text("settings.about"))
             HStack(spacing: 12) {
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-                    LabeledContent("版本", value: build.map { "\(version) (\($0))" } ?? version)
+                    LabeledContent(language.text("settings.version"), value: build.map { "\(version) (\($0))" } ?? version)
                         .fixedSize()
                         .accessibilityIdentifier("settings.about.version")
                 }
                 Spacer()
-                Button("使用指南…") { act(.openGuide) }
+                Button(language.text("menu.guide")) { act(.openGuide) }
                     .accessibilityIdentifier("settings.about.guide")
-                Link("项目主页", destination: URL(string: "https://github.com/Lcc1ccl/Folderit")!)
+                Link(language.text("settings.projectHome"), destination: URL(string: "https://github.com/Lcc1ccl/Folderit")!)
                     .accessibilityIdentifier("settings.about.project")
             }
             .buttonStyle(.link)
@@ -330,7 +441,7 @@ struct SettingsContent: View {
     private var permissionSection: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                sectionTitle("系统权限")
+                sectionTitle(language.text("settings.permissions"))
                 Spacer()
                 Button {
                     act(.refresh)
@@ -340,7 +451,7 @@ struct SettingsContent: View {
                 }
                 .buttonStyle(.link)
                 .disabled(state.refreshStatus == .refreshing || state.isRequestingFinder)
-                .accessibilityLabel("重新检查权限")
+                .accessibilityLabel(language.text("settings.recheckPermissions"))
                 .accessibilityValue(refreshTitle)
                 .accessibilityIdentifier("settings.refresh")
             }
@@ -351,7 +462,7 @@ struct SettingsContent: View {
             }
             .background(rowSurface)
             if let permission = state.permission, permission != .allGranted {
-                DisclosureGroup("授权遇到问题？", isExpanded: $state.showsHelp) {
+                DisclosureGroup(language.text("settings.permissionHelp"), isExpanded: $state.showsHelp) {
                     permissionHelp
                 }
                 .font(.callout)
@@ -362,15 +473,15 @@ struct SettingsContent: View {
 
     private var refreshTitle: String {
         switch state.refreshStatus {
-        case .idle: "重新检查"
-        case .refreshing: "正在检查…"
-        case .checked: "已重新检查"
+        case .idle: language.text("settings.recheck")
+        case .refreshing: language.text("settings.rechecking")
+        case .checked: language.text("settings.rechecked")
         }
     }
 
     private func permissionRow(_ kind: PermissionKind) -> some View {
         let accessibility = kind == .accessibility
-        let title = accessibility ? "辅助功能" : "Finder 自动化"
+        let title = accessibility ? language.text("settings.accessibility") : language.text("settings.finderAutomation")
         return HStack(alignment: .center, spacing: 12) {
             Image(systemName: accessibility ? "accessibility" : "macwindow.on.rectangle")
                 .font(.system(size: 19, weight: .medium))
@@ -381,7 +492,7 @@ struct SettingsContent: View {
                 HStack(spacing: 6) {
                     Text(title).fontWeight(.semibold)
                     if !accessibility {
-                        Text("可选").font(.caption).foregroundStyle(.secondary)
+                        Text(language.text("settings.optional")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Text(permissionDetail(kind))
@@ -398,13 +509,13 @@ struct SettingsContent: View {
     }
 
     private func permissionDetail(_ kind: PermissionKind) -> String {
-        if kind == .accessibility { return "识别打开与保存面板，并在其中切换目录。" }
+        if kind == .accessibility { return language.text("settings.accessibilityDetail") }
         switch state.permissions?.finderAutomation {
-        case .denied: return "Finder 访问已关闭，可在系统设置中允许。"
-        case .finderNotRunning: return "Finder 未运行。打开后会自动检查。"
+        case .denied: return language.text("settings.finderDenied")
+        case .finderNotRunning: return language.text("settings.finderNotRunning")
         case .unavailable(let code):
-            return code.map { "无法检查 Finder 授权（错误码 \($0)）。" } ?? "暂时无法确认 Finder 授权。"
-        default: return "读取已打开的目录。跳过后仍可搜索本机文件。"
+            return code.map { language.text("settings.finderPermissionError", $0) } ?? language.text("settings.finderPermissionUnknown")
+        default: return language.text("settings.finderAutomationDetail")
         }
     }
 
@@ -414,56 +525,55 @@ struct SettingsContent: View {
             let allowed =
                 kind == .accessibility ? permissions.accessibilityGranted : permissions.finderAutomation == .granted
             if allowed {
-                StatusBadge(title: "已允许", symbol: "checkmark.circle.fill")
+                StatusBadge(title: language.text("settings.permissionAllowed"), symbol: "checkmark.circle.fill")
             } else if kind == .accessibility {
                 let openSettings = state.usesAccessibilitySettings
-                let button = Button(openSettings ? "打开系统设置…" : "开启辅助功能…") {
+                let button = Button(openSettings ? language.text("settings.openSettings") : language.text("settings.enableAccessibility")) {
                     act(openSettings ? .systemSettings(.accessibility) : .request(.accessibility))
                 }
                 .accessibilityIdentifier("settings.accessibility")
                 if isSetup {
-                    button.buttonStyle(PrimarySettingsButton())
+                    button.primaryGlassButton()
                         .keyboardShortcut(.defaultAction)
                 } else {
-                    button.buttonStyle(.bordered)
+                    button.secondaryGlassButton()
                 }
             } else if state.isRequestingFinder {
-                Text("等待授权…").font(.callout).foregroundStyle(.secondary)
+                Text(language.text("settings.waitingPermission")).font(.callout).foregroundStyle(.secondary)
             } else {
                 switch permissions.finderAutomation {
                 case .granted: EmptyView()
-                case .needsConsent: finderButton("连接 Finder…", action: .request(.automation))
-                case .denied, .unavailable: finderButton("打开系统设置…", action: .systemSettings(.automation))
-                case .finderNotRunning: finderButton("打开 Finder", action: .openFinder)
+                case .needsConsent: finderButton(language.text("settings.connectFinder"), action: .request(.automation))
+                case .denied, .unavailable: finderButton(language.text("settings.openSettings"), action: .systemSettings(.automation))
+                case .finderNotRunning: finderButton(language.text("settings.openFinder"), action: .openFinder)
                 }
             }
         } else {
-            Text("检查中…").font(.callout).foregroundStyle(.secondary)
+            Text(language.text("settings.permissionChecking")).font(.callout).foregroundStyle(.secondary)
         }
     }
 
     private func finderButton(_ title: String, action: SettingsAction) -> some View {
         Button(title) { act(action) }
-            .buttonStyle(.bordered)
+            .secondaryGlassButton()
             .accessibilityIdentifier("settings.automation")
     }
 
     private var permissionHelp: some View {
         VStack(alignment: .leading, spacing: 10) {
             if state.permission?.accessibilityGranted == false {
-                Text(
-                    "在“\(PermissionGuidanceCatalog.privacyPaneName)”的“\(PermissionGuidanceCatalog.accessibilityPaneName)”中打开 Folderit。若列表中没有它，用加号添加当前运行的应用。授权后这里会自动更新。"
-                )
+                Text(language.text("settings.accessibilityHelp", PermissionGuidanceCatalog.privacyPaneName(in: language),
+                                   PermissionGuidanceCatalog.accessibilityPaneName(in: language)))
                 HStack(spacing: 14) {
-                    Button("打开辅助功能设置") { act(.systemSettings(.accessibility)) }
-                    Button("在 Finder 中显示应用") { act(.revealApp) }
+                    Button(language.text("permissions.openAccessibility")) { act(.systemSettings(.accessibility)) }
+                    Button(language.text("settings.revealInFinder")) { act(.revealApp) }
                 }
             }
             switch state.permissions?.finderAutomation {
             case .needsConsent:
-                Text("点“连接 Finder”，在 macOS 提示中点“允许”。")
+                Text(language.text("settings.finderConsentHelp"))
             case .denied, .unavailable:
-                Text("在系统设置的“自动化”中展开 Folderit，再打开 Finder。")
+                Text(language.text("settings.finderAutomationHelp"))
             default:
                 EmptyView()
             }
@@ -482,20 +592,21 @@ struct SettingsContent: View {
                 Button {
                     act(.openSettings)
                 } label: {
-                    Label("打开设置…", systemImage: "gearshape")
+                    Label(language.text("settings.openSettings"), systemImage: "gearshape")
                 }
                 .buttonStyle(.borderless)
                 .keyboardShortcut(",", modifiers: .command)
-                .help("也可从菜单栏的 Folderit 返回设置")
+                .help(language.text("settings.openSettingsHelp"))
                 .accessibilityIdentifier("settings.openSettings")
             }
             Spacer(minLength: 0)
-            Button(isSetup && !canTry ? "稍后设置" : "完成") { act(.close) }
+            Button(isSetup && !canTry ? language.text("settings.setUpLater") : language.text("settings.done")) { act(.close) }
+                .secondaryGlassButton()
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("settings.close")
             if canTry {
-                Button("打开试用面板") { act(.tryPanel) }
-                    .buttonStyle(PrimarySettingsButton())
+                Button(language.text("settings.tryPanel")) { act(.tryPanel) }
+                    .primaryGlassButton()
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("settings.tryPanel")
             }
@@ -512,44 +623,34 @@ struct SettingsContent: View {
     }
 
     private var rowSurface: some View {
-        RoundedRectangle(cornerRadius: 12)
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(Color(nsColor: .controlBackgroundColor))
             .overlay {
                 if contrast == .increased {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
                 }
             }
     }
 }
 
-private struct SettingsSwitch: ToggleStyle {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        let track = configuration.isOn ? Color(nsColor: FolderitPalette.enabledLabel) : Color.secondary.opacity(0.32)
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(spacing: 9) {
-                configuration.label
-                Capsule()
-                    .fill(track)
-                    .frame(width: 42, height: 22)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle()
-                            .fill(configuration.isOn && scheme == .dark ? Color.black.opacity(0.82) : .white)
-                            .frame(width: 16, height: 16)
-                            .padding(.horizontal, 3)
-                    }
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isOn)
-            }
-            .contentShape(Rectangle())
+private extension View {
+    @ViewBuilder
+    func primaryGlassButton() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+                .tint(Color(nsColor: FolderitPalette.accent))
+        } else {
+            buttonStyle(PrimarySettingsButton())
         }
-        .buttonStyle(.plain)
-        .accessibilityRepresentation {
-            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+    }
+
+    @ViewBuilder
+    func secondaryGlassButton() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
         }
     }
 }
@@ -561,7 +662,7 @@ private struct PrimarySettingsButton: ButtonStyle {
     @Environment(\.controlSize) private var size
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         let fill = scheme == .dark ? Color(nsColor: FolderitPalette.accent) : Color(red: 61 / 255, green: 80 / 255, blue: 181 / 255)
         configuration.label
             .font(.body.weight(.semibold))

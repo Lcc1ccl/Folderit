@@ -165,7 +165,11 @@ public enum DialogWindowSemantics {
     }
 
     private static func isChooseAction(_ value: String) -> Bool {
-        value == "choose" || value == "choose folder" || value == "选择" || value == "选取"
+        // AppKit's Common table uses these exact labels for the Choose action.
+        switch value {
+        case "choose", "choose folder", "选择", "选取", "선택", "選択", "seleccionar", "escolher": true
+        default: false
+        }
     }
 
     private static func isOpenAction(_ value: String) -> Bool {

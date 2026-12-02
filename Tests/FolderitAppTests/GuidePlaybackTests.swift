@@ -98,6 +98,23 @@ struct GuidePlaybackTests {
         guide.update(visibleAndActive: false, allowsMotion: false)
     }
 
+    @Test func jumpingToAStageUpdatesStoryboardAndResetsCompletion() async throws {
+        let guide = GuidePlayback(movieURL: movieURL)
+        guide.ended = true
+        guide.jump(to: .search)
+        #expect(guide.stage == .search)
+        #expect(!guide.ended)
+
+        guide.update(visibleAndActive: true, allowsMotion: true)
+        let player = try #require(guide.player)
+        try await waitUntil { abs(player.currentTime().seconds - GuideStage.search.posterTime.seconds) < 0.10 }
+
+        guide.jump(to: .panel)
+        try await waitUntil { abs(player.currentTime().seconds - GuideStage.panel.posterTime.seconds) < 0.10 }
+        #expect(guide.stage == .panel)
+        guide.update(visibleAndActive: false, allowsMotion: false)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(5)
         while !condition() && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(25)) }

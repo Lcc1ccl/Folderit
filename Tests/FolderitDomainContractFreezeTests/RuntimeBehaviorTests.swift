@@ -119,7 +119,9 @@ struct RuntimeBehaviorTests {
     #expect(PathTransferService.unconfirmedFileClick(selected: true, confirmationEnabled: false) == .fileSelectionRejected)
     #expect(PathTransferService.unconfirmedFileClick(selected: nil, confirmationEnabled: nil) == .injectionFailed)
     #expect(PathTransferService.unconfirmedFileClick(selected: true, confirmationEnabled: true) == .injectionFailed)
-    #expect(FolderitError.pathApplyFailed(.fileSelectionRejected).localizedDescription == "当前对话框未接受此文件，请选择符合要求的文件")
+    let rejection = FolderitError.pathApplyFailed(.fileSelectionRejected)
+    #expect(rejection.message(in: .simplifiedChinese) == "当前对话框未接受此文件，请选择符合要求的文件")
+    #expect(rejection.localizedDescription == rejection.message(in: .current))
   }
 
   @Test("A stale dialog never receives navigation input")

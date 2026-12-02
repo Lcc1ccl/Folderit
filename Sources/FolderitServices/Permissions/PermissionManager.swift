@@ -70,47 +70,58 @@ public struct PermissionGuidance: Equatable, Sendable {
         settingsURLString: String,
         settingsPathDescription: String,
         promptDescription: String,
-        refreshActionTitle: String = "刷新权限"
+        refreshActionTitle: String? = nil
     ) {
         self.kind = kind
         self.settingsButtonTitle = settingsButtonTitle
         self.settingsURLString = settingsURLString
         self.settingsPathDescription = settingsPathDescription
         self.promptDescription = promptDescription
-        self.refreshActionTitle = refreshActionTitle
+        self.refreshActionTitle = refreshActionTitle ?? FolderitLanguage.current.text("permissions.refresh")
     }
 }
 
 public enum PermissionGuidanceCatalog {
     public static let privacySettingsURL = "x-apple.systempreferences:com.apple.preference.security"
 
-    public static var privacyPaneName: String {
-        if #available(macOS 27, *) { return "隐私与安全" }
-        return "隐私与安全性"
+    public static var privacyPaneName: String { privacyPaneName(in: .current) }
+
+    package static func privacyPaneName(in language: FolderitLanguage) -> String {
+        if #available(macOS 27, *) { return language.text("permissions.privacyCurrent") }
+        return language.text("permissions.privacy")
     }
 
-    public static var accessibilityPaneName: String {
-        if #available(macOS 27, *) { return "设备控制和数据访问" }
-        return "辅助功能"
+    public static var accessibilityPaneName: String { accessibilityPaneName(in: .current) }
+
+    package static func accessibilityPaneName(in language: FolderitLanguage) -> String {
+        if #available(macOS 27, *) { return language.text("permissions.accessibilityCurrent") }
+        return language.text("settings.accessibility")
     }
 
     public static func guidance(for kind: PermissionKind) -> PermissionGuidance {
-        switch kind {
+        guidance(for: kind, language: .current)
+    }
+
+    package static func guidance(for kind: PermissionKind, language: FolderitLanguage) -> PermissionGuidance {
+        let path = [language.text("permissions.systemSettings"), privacyPaneName(in: language)]
+        return switch kind {
         case .accessibility:
             PermissionGuidance(
                 kind: .accessibility,
-                settingsButtonTitle: "打开辅助功能设置",
+                settingsButtonTitle: language.text("permissions.openAccessibility"),
                 settingsURLString: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-                settingsPathDescription: "系统设置 → \(privacyPaneName) → \(accessibilityPaneName)",
-                promptDescription: "允许辅助功能访问后，可以识别文件对话框并切换目录。"
+                settingsPathDescription: (path + [accessibilityPaneName(in: language)]).joined(separator: " → "),
+                promptDescription: language.text("permissions.accessibilityPrompt"),
+                refreshActionTitle: language.text("permissions.refresh")
             )
         case .automation:
             PermissionGuidance(
                 kind: .automation,
-                settingsButtonTitle: "打开自动化设置",
+                settingsButtonTitle: language.text("permissions.openAutomation"),
                 settingsURLString: privacySettingsURL + "?Privacy_Automation",
-                settingsPathDescription: "系统设置 → \(privacyPaneName) → 自动化",
-                promptDescription: "允许访问 Finder 后，可以自动定位到最近聚焦的目录。也可以直接使用浮窗搜索。"
+                settingsPathDescription: (path + [language.text("permissions.automation")]).joined(separator: " → "),
+                promptDescription: language.text("permissions.automationPrompt"),
+                refreshActionTitle: language.text("permissions.refresh")
             )
         }
     }

@@ -1,3 +1,4 @@
+import FolderitDomain
 import FolderitServices
 import Foundation
 
@@ -141,7 +142,7 @@ final class SoftwareUpdateController {
                 guard let self else { return }
                 self.installer = nil
                 if failed {
-                    self.state = .failed(self.installFailure(configuration) ?? "未能安装更新。请重新检查更新。")
+                    self.state = .failed(self.installFailure(configuration) ?? FolderitLanguage.current.text("update.installFailed"))
                 }
             }
         }
@@ -156,7 +157,7 @@ final class SoftwareUpdateController {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return message.isEmpty ? nil : String(message.prefix(500))
         } catch {
-            return "无法读取上次更新结果。\(error.localizedDescription)"
+            return FolderitLanguage.current.text("update.readFailure", error.localizedDescription)
         }
     }
 }

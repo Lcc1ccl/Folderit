@@ -12,6 +12,8 @@ final class AppBootstrap {
     private let spotlight = SpotlightFileSearch()
     private let transfer = PathTransferService()
     private let overlay = SearchOverlayController()
+    private lazy var finderTypeSearch = FinderTypeSearch()
+    private var finderInputProblem: String?
     private let menu = MenuBarController()
     private let updater = SoftwareUpdateController()
     private let snapshots = SystemWindowSnapshotProvider()
@@ -19,11 +21,14 @@ final class AppBootstrap {
         snapshotProvider: snapshots, inspector: AXDialogInspector(), logger: logger)
     private var permissions: PermissionSnapshot?
     private let preferences = AppPreferences()
+    private var language = FolderitLanguage.current
     private lazy var settings = SettingsWindowController()
     private var requestingFinder = false
     private var trial: Process?
-    private var loginItemMessage: String?
+    private var loginItemErrorDetail: String?
     private var inputMonitor: Any?
+    private var localEventMonitor: Any?
+    private var optionTapDetector = OptionTapDetector()
     private var permissionWatch: Task<Void, Never>?
     private var detecting = false
     private var live = false
@@ -60,8 +65,19 @@ final class AppBootstrap {
 
     func start(launchedAtLogin: Bool) {
         configureSettings()
+        updateLanguage()
         menu.onOpenSettings = { [weak self] in self?.openSettings() }
         menu.onOpenGuide = { [weak self] in self?.settings.showOnboarding() }
+        menu.onToggleAutomaticNavigation = { [weak self] in
+            guard let self else { return }
+            let enabled = !preferences.automaticallyNavigate
+            preferences.automaticallyNavigate = enabled
+            session.setAutomaticNavigationEnabled(enabled)
+            updatePreferencesPresentation()
+        }
+        menu.onOpenPinnedDirectory = { url in
+            NSWorkspace.shared.open(url)
+        }
         NSApp.appearance = preferences.appearance.appKitAppearance
         menu.installMenu(showsIcon: preferences.showsMenuBarIcon)
         updatePreferencesPresentation()
@@ -72,13 +88,21 @@ final class AppBootstrap {
         overlay.onQueryChanged = { [weak self] in self?.session.changeQuery($0) }
         overlay.onSelect = { [weak self] in self?.session.select($0) }
         overlay.onTogglePin = { [weak self] in self?.session.togglePin($0) }
-        session.onPinnedChanged = { [preferences] in preferences.pinnedDirectories = $0 }
+        session.onPinnedChanged = { [weak self] pinned in
+            guard let self else { return }
+            preferences.pinnedDirectories = pinned
+            updateMenuStatus()
+        }
         overlay.onRetry = { [weak self] in self?.session.retrySearch() }
         session.onUpdate = { [weak self] results, status in
             self?.overlay.update(results: results, status: status)
         }
         session.onApplied = { [weak self] in
             self?.overlay.collapse()
+        }
+        session.onAutoApplied = { [weak self] url in
+            guard let self, preferences.showsAutoNavigationEcho else { return }
+            overlay.showAutoNavigationEcho(for: url)
         }
         detector.isApplyingPath = { [weak self] in self?.session.isApplyingPath == true }
         detector.onDialogChanged = { [weak self] in self?.handleDialogChange($0) }
@@ -110,6 +134,8 @@ final class AppBootstrap {
         permissionWatch?.cancel()
         if let trial, trial.isRunning { trial.terminate() }
         finderFocus.update(enabled: false)
+        observeInteraction(for: nil)
+        finderTypeSearch.update(enabled: false)
         stopDetection()
     }
 
@@ -146,6 +172,7 @@ final class AppBootstrap {
         }
         settings.updatePermissions(next)
         finderFocus.update(enabled: next.state == .allGranted)
+        updateFinderTypeSearch()
         if next.accessibilityGranted && !detecting {
             detecting = true
             detector.start()
@@ -158,7 +185,11 @@ final class AppBootstrap {
     }
 
     private func updateMenuStatus() {
-        menu.update(permission: permissions?.state, automaticNavigation: preferences.automaticallyNavigate)
+        menu.update(
+            permission: permissions?.state,
+            automaticNavigation: preferences.automaticallyNavigate,
+            pinnedDirectories: preferences.pinnedDirectories
+        )
     }
 
     func reopen() {
@@ -176,27 +207,66 @@ final class AppBootstrap {
         } else {
             session.setDialog(dialog, liveWindows: [])
         }
-        observeInteraction(whileAutomaticallyNavigating: dialog != nil && preferences.automaticallyNavigate)
+        observeInteraction(for: dialog)
+        if preferences.finderTypeSearch { updateFinderTypeSearch() }
         if let dialog { overlay.show(dialog: dialog) }
         else { overlay.hide() }
     }
 
-    private func observeInteraction(whileAutomaticallyNavigating enabled: Bool) {
-        if !enabled {
+    private func observeInteraction(for dialog: DialogContext?) {
+        guard dialog != nil else {
             if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+            if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor) }
             inputMonitor = nil
+            localEventMonitor = nil
+            optionTapDetector.reset()
             return
         }
-        guard inputMonitor == nil else { return }
-        // The monitor exists only while a file panel is present and following is
-        // enabled. It records no keystrokes. Any user input cancels the automatic jump.
-        inputMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
-        ) { [weak self] event in
-            guard let cg = event.cgEvent,
-                  cg.getIntegerValueField(.eventSourceUserData) != PathTransferService.eventTag,
-                  cg.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) else { return }
-            MainActor.assumeIsolated { self?.session.userDidInteract() }
+
+        if inputMonitor == nil {
+            // The monitor exists only while a file panel is present. It records no
+            // keystrokes; it cancels automatic navigation on user activity and
+            // detects clean double-taps on Option to focus or collapse Folderit.
+            inputMonitor = NSEvent.addGlobalMonitorForEvents(
+                matching: [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
+            ) { [weak self] event in
+                guard let cg = event.cgEvent,
+                      cg.getIntegerValueField(.eventSourceUserData) != PathTransferService.eventTag,
+                      cg.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) else { return }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if event.type == .flagsChanged {
+                        if self.preferences.doubleTapOptionEnabled,
+                           self.optionTapDetector.handleFlagsChanged(event.modifierFlags, timestamp: event.timestamp) {
+                            self.overlay.toggleKeyboardFocus()
+                        }
+                    } else {
+                        self.optionTapDetector.recordNonModifierEvent()
+                        if self.preferences.automaticallyNavigate {
+                            self.session.userDidInteract()
+                        }
+                    }
+                }
+            }
+        }
+
+        if localEventMonitor == nil {
+            localEventMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown]
+            ) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if event.type == .flagsChanged {
+                        if self.preferences.doubleTapOptionEnabled,
+                           self.optionTapDetector.handleFlagsChanged(event.modifierFlags, timestamp: event.timestamp) {
+                            self.overlay.toggleKeyboardFocus()
+                        }
+                    } else {
+                        self.optionTapDetector.recordNonModifierEvent()
+                    }
+                }
+                return event
+            }
         }
     }
 
@@ -231,13 +301,32 @@ final class AppBootstrap {
             guard let self else { return }
             preferences.automaticallyNavigate = enabled
             session.setAutomaticNavigationEnabled(enabled)
-            observeInteraction(whileAutomaticallyNavigating: enabled && session.dialog != nil)
+            updatePreferencesPresentation()
+        }
+        settings.onSetAutoNavigationEcho = { [weak self] enabled in
+            guard let self else { return }
+            preferences.showsAutoNavigationEcho = enabled
+            updatePreferencesPresentation()
+        }
+        settings.onSetDoubleTapOption = { [weak self] enabled in
+            guard let self else { return }
+            preferences.doubleTapOptionEnabled = enabled
+            if !enabled { optionTapDetector.reset() }
             updatePreferencesPresentation()
         }
         settings.onSetSearchOverlayPosition = { [weak self] position in
             guard let self else { return }
             preferences.searchOverlayPosition = position
             updatePreferencesPresentation()
+        }
+        settings.onSetFinderTypeSearch = { [weak self] enabled in
+            guard let self else { return }
+            preferences.finderTypeSearch = enabled
+            updateFinderTypeSearch()
+        }
+        finderTypeSearch.onInputProblem = { [weak self] problem in
+            self?.finderInputProblem = problem
+            self?.updateFinderSearchPresentation()
         }
         settings.onSetMenuBarIcon = { [weak self] visible in
             guard let self else { return }
@@ -251,6 +340,23 @@ final class AppBootstrap {
             NSApp.appearance = appearance.appKitAppearance
             updatePreferencesPresentation()
         }
+        settings.onSetGlassTransparency = { [weak self] transparency in
+            guard let self else { return }
+            preferences.glassTransparency = transparency
+            updatePreferencesPresentation()
+        }
+        settings.onSetHorizontalPlacement = { [weak self] placement in
+            guard let self else { return }
+            preferences.overlayHorizontalPlacement = placement
+            updatePreferencesPresentation()
+        }
+        settings.onSetLanguage = { [weak self] selection in
+            guard let self else { return }
+            preferences.language = selection
+            updateLanguage()
+            updateMenuStatus()
+            updateFinderSearchPresentation()
+        }
         settings.onFinishOnboarding = { [weak self] in self?.preferences.dismissedWelcome = true }
         settings.onTryPanel = { [weak self] in self?.startTrial() }
         settings.onRevealApp = { AppRuntimeIdentity.revealStableAppBundleInFinder() }
@@ -259,31 +365,70 @@ final class AppBootstrap {
         settings.onOpenLoginItems = { SMAppService.openSystemSettingsLoginItems() }
     }
 
+    private func updateLanguage() {
+        let selection = preferences.language
+        let resolved = selection.resolved()
+        settings.updateLanguage(selection: selection, resolved: resolved)
+        guard resolved != language else { return }
+        language = resolved
+        menu.updateLanguage(resolved)
+        overlay.updateLanguage(resolved)
+        finderTypeSearch.updateLanguage(resolved)
+    }
+
     private func updatePreferencesPresentation() {
         let position = preferences.searchOverlayPosition
         overlay.position = position
         settings.updatePreferences(
             automaticNavigation: preferences.automaticallyNavigate,
-            showsMenuBarIcon: preferences.showsMenuBarIcon, appearance: preferences.appearance,
-            searchOverlayPosition: position
+            showsMenuBarIcon: preferences.showsMenuBarIcon,
+            appearance: preferences.appearance,
+            searchOverlayPosition: position,
+            showsAutoNavigationEcho: preferences.showsAutoNavigationEcho,
+            doubleTapOptionEnabled: preferences.doubleTapOptionEnabled,
+            glassTransparency: preferences.glassTransparency,
+            horizontalPlacement: preferences.overlayHorizontalPlacement
         )
+        overlay.applyStylePreferences(
+            glassTransparency: preferences.glassTransparency,
+            horizontalPlacement: preferences.overlayHorizontalPlacement,
+            showsShortcutHint: preferences.doubleTapOptionEnabled
+        )
+        finderTypeSearch.updateAppearance(glassTransparency: preferences.glassTransparency)
+        updateFinderSearchPresentation()
         updateMenuStatus()
+    }
+
+    private func updateFinderTypeSearch() {
+        finderTypeSearch.update(enabled: live && preferences.finderTypeSearch
+            && permissions?.state == .allGranted && session.dialog == nil)
+        updateFinderSearchPresentation()
+    }
+
+    private func updateFinderSearchPresentation() {
+        let enabled = preferences.finderTypeSearch
+        let problem: String? = if enabled, let permissions, permissions.state != .allGranted {
+            language.text("settings.finderTypePermissions")
+        } else {
+            finderInputProblem
+        }
+        settings.updateFinderTypeSearch(enabled: enabled, problem: problem)
     }
 
     private func updateLoginItemPresentation() {
         let registration = SMAppService.mainApp.status
         let awaitingApproval = registration == .requiresApproval
         settings.updateLoginItem(enabled: registration == .enabled || awaitingApproval,
-                                 requiresApproval: awaitingApproval, message: loginItemMessage)
+                                 requiresApproval: awaitingApproval, errorDetail: loginItemErrorDetail)
     }
 
     private func setLoginItem(_ enabled: Bool) {
-        loginItemMessage = nil
+        loginItemErrorDetail = nil
         do {
             if enabled { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
         } catch {
-            loginItemMessage = "无法更改登录项。\(error.localizedDescription)"
+            loginItemErrorDetail = error.localizedDescription
         }
         updateLoginItemPresentation()
     }
@@ -313,15 +458,15 @@ final class AppBootstrap {
         {
             return
         }
-        presentError("无法打开 Finder", detail: "请从程序坞打开 Finder 后重新检查。")
+        presentError(language.text("settings.openFinderFailed"), detail: language.text("settings.openFinderHelp"))
     }
 
     private func openPrivacySettings(_ kind: PermissionKind) {
-        let guide = PermissionGuidanceCatalog.guidance(for: kind)
+        let guide = PermissionGuidanceCatalog.guidance(for: kind, language: language)
         for route in [guide.settingsURLString, PermissionGuidanceCatalog.privacySettingsURL] {
             if let url = URL(string: route), NSWorkspace.shared.open(url) { return }
         }
-        presentError("无法打开系统设置", detail: guide.settingsPathDescription)
+        presentError(language.text("settings.systemSettingsFailed"), detail: guide.settingsPathDescription)
     }
 
     private func startTrial() {
@@ -332,13 +477,13 @@ final class AppBootstrap {
         guard let executable = Bundle.main.executableURL else { return }
         let process = Process()
         process.executableURL = executable
-        process.arguments = [TrialPanel.argument, String(getpid())]
+        process.arguments = [TrialPanel.argument, String(getpid()), language.rawValue]
         do {
             try process.run()
             trial = process
             activateTrial(process)
         } catch {
-            presentError("无法打开试用面板", detail: error.localizedDescription)
+            presentError(language.text("settings.trialFailed"), detail: error.localizedDescription)
         }
     }
 
@@ -362,6 +507,7 @@ final class AppBootstrap {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = detail
+        alert.addButton(withTitle: language.text("common.ok"))
         if let window = settings.window { alert.beginSheetModal(for: window) }
         else { alert.runModal() }
     }

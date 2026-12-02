@@ -219,4 +219,26 @@ struct DialogSearchSessionTests {
         #expect(!applied)
         session.setDialog(nil, liveWindows: [])
     }
+
+    @Test func automaticNavigationPublishesEchoCallbackSeparatelyFromManualApply() async throws {
+        var autoApplied: [URL] = []
+        var manualApplied = 0
+        let session = DialogSearchSession(
+            finderLookup: { [source] in [source] },
+            search: { _, _ in [] },
+            navigate: { _, _ in }
+        )
+        session.onAutoApplied = { autoApplied.append($0) }
+        session.onApplied = { manualApplied += 1 }
+
+        session.setDialog(panel(), liveWindows: [12])
+        try await waitFor("auto apply echo callback") { autoApplied == [source] }
+        #expect(manualApplied == 0)
+
+        session.expand()
+        session.select(other)
+        try await waitFor("manual apply callback") { manualApplied == 1 }
+        #expect(autoApplied == [source])
+        session.setDialog(nil, liveWindows: [])
+    }
 }

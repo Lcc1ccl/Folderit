@@ -9,9 +9,13 @@ public struct ProcessAppleScriptExecutor: AppleScriptExecuting {
     public init() {}
 
     public func execute(script: String) throws -> String {
+        try execute(script: script, arguments: [])
+    }
+
+    func execute(script: String, arguments: [String]) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
+        process.arguments = ["-e", script, "--"] + arguments
 
         let stdout = Pipe()
         let stderr = Pipe()

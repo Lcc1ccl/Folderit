@@ -19,6 +19,7 @@ final class DialogSearchSession {
     var onPinnedChanged: ([URL]) -> Void = { _ in }
     var onUpdate: (SearchOverlayResults, SearchOverlayStatus?) -> Void = { _, _ in }
     var onApplied: () -> Void = {}
+    var onAutoApplied: (URL) -> Void = { _ in }
     private(set) var dialog: DialogContext?
     private(set) var expanded = false
     private var attempted = [String: DialogWindowID]()
@@ -227,7 +228,8 @@ final class DialogSearchSession {
                 try Task.checkCancellation()
                 automaticNavigationRunning = false
                 navigationStatus = nil
-                if !automatic { onApplied() }
+                if automatic { onAutoApplied(url) }
+                else { onApplied() }
             } catch {
                 guard !Task.isCancelled else { return }
                 automaticNavigationRunning = false

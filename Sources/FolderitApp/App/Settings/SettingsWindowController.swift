@@ -8,17 +8,17 @@ enum SettingsPage {
     case onboarding
     case settings
 
-    var title: String {
+    func title(in language: FolderitLanguage) -> String {
         switch self {
-        case .onboarding: "Folderit 使用引导"
-        case .settings: "Folderit 设置"
+        case .onboarding: language.text("window.guide")
+        case .settings: language.text("window.settings")
         }
     }
 
     var initialSize: CGSize {
         switch self {
         case .onboarding: CGSize(width: 760, height: 566)
-        case .settings: CGSize(width: 604, height: 648)
+        case .settings: CGSize(width: 604, height: 700)
         }
     }
 
@@ -70,14 +70,23 @@ final class SettingsWindowState {
     private(set) var permissions: PermissionSnapshot?
     var permission: PermissionState? { permissions?.state }
     private(set) var automaticNavigation = true
+    var showsAutoNavigationEcho = true
+    var doubleTapOptionEnabled = true
+    var finderTypeSearchEnabled = true
+    var finderTypeSearchProblem: String?
     var showsMenuBarIcon = true
     var appearance: FolderitAppearance = .system
     private(set) var searchOverlayPosition: SearchOverlayPosition = .vertical
+    var glassTransparency: Double = 0.65
+    var horizontalPlacement: OverlayHorizontalPlacement = .leading
+    var languageSelection = FolderitLanguage.system
+    var language = FolderitLanguage.current
     var loginItemEnabled = false
     var loginItemRequiresApproval = false
     var loginItemMessage: String?
     var automaticallyCheckForUpdates = true
     var softwareUpdate: SoftwareUpdateState = .unavailable
+    var loginItemErrorDetail: String?
     private(set) var refreshStatus: RefreshStatus = .idle
     private(set) var usesAccessibilitySettings = false
     var isRequestingFinder = false
@@ -108,12 +117,24 @@ final class SettingsWindowState {
         if refreshStatus == .refreshing { refreshStatus = .checked }
     }
 
-    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance,
-                           searchOverlayPosition: SearchOverlayPosition) {
+    func updatePreferences(
+        automaticNavigation: Bool,
+        showsMenuBarIcon: Bool,
+        appearance: FolderitAppearance,
+        searchOverlayPosition: SearchOverlayPosition = .vertical,
+        showsAutoNavigationEcho: Bool = true,
+        doubleTapOptionEnabled: Bool = true,
+        glassTransparency: Double = 0.65,
+        horizontalPlacement: OverlayHorizontalPlacement = .leading
+    ) {
         self.automaticNavigation = automaticNavigation
         self.showsMenuBarIcon = showsMenuBarIcon
         self.appearance = appearance
         self.searchOverlayPosition = searchOverlayPosition
+        self.showsAutoNavigationEcho = showsAutoNavigationEcho
+        self.doubleTapOptionEnabled = doubleTapOptionEnabled
+        self.glassTransparency = glassTransparency
+        self.horizontalPlacement = horizontalPlacement
     }
 
     func beginRefresh() { refreshStatus = .refreshing }
@@ -139,8 +160,14 @@ enum SettingsAction {
     case refresh
     case setAutomaticNavigation(Bool)
     case setSearchOverlayPosition(SearchOverlayPosition)
+    case setAutoNavigationEcho(Bool)
+    case setDoubleTapOption(Bool)
+    case setFinderTypeSearch(Bool)
     case setMenuBarIcon(Bool)
     case setAppearance(FolderitAppearance)
+    case setGlassTransparency(Double)
+    case setHorizontalPlacement(OverlayHorizontalPlacement)
+    case setLanguage(FolderitLanguage)
     case setLoginItem(Bool)
     case setAutomaticUpdateChecks(Bool)
     case checkForUpdates
@@ -162,8 +189,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     var onWindowVisibilityChanged: (() -> Void)?
     var onSetAutomaticNavigation: ((Bool) -> Void)?
     var onSetSearchOverlayPosition: ((SearchOverlayPosition) -> Void)?
+    var onSetAutoNavigationEcho: ((Bool) -> Void)?
+    var onSetDoubleTapOption: ((Bool) -> Void)?
+    var onSetFinderTypeSearch: ((Bool) -> Void)?
     var onSetMenuBarIcon: ((Bool) -> Void)?
     var onSetAppearance: ((FolderitAppearance) -> Void)?
+    var onSetGlassTransparency: ((Double) -> Void)?
+    var onSetHorizontalPlacement: ((OverlayHorizontalPlacement) -> Void)?
+    var onSetLanguage: ((FolderitLanguage) -> Void)?
     var onSetLoginItem: ((Bool) -> Void)?
     var onUpdateCheckPreferenceChanged: ((Bool) -> Void)?
     var onCheckForUpdates: (() -> Void)?
@@ -201,22 +234,48 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         state.updatePermissions(permissions)
     }
 
-    func updatePreferences(automaticNavigation: Bool, showsMenuBarIcon: Bool, appearance: FolderitAppearance,
-                           searchOverlayPosition: SearchOverlayPosition) {
+    func updatePreferences(
+        automaticNavigation: Bool,
+        showsMenuBarIcon: Bool,
+        appearance: FolderitAppearance,
+        searchOverlayPosition: SearchOverlayPosition = .vertical,
+        showsAutoNavigationEcho: Bool = true,
+        doubleTapOptionEnabled: Bool = true,
+        glassTransparency: Double = 0.65,
+        horizontalPlacement: OverlayHorizontalPlacement = .leading
+    ) {
         state.updatePreferences(
-            automaticNavigation: automaticNavigation, showsMenuBarIcon: showsMenuBarIcon, appearance: appearance,
-            searchOverlayPosition: searchOverlayPosition
+            automaticNavigation: automaticNavigation,
+            showsMenuBarIcon: showsMenuBarIcon,
+            appearance: appearance,
+            searchOverlayPosition: searchOverlayPosition,
+            showsAutoNavigationEcho: showsAutoNavigationEcho,
+            doubleTapOptionEnabled: doubleTapOptionEnabled,
+            glassTransparency: glassTransparency,
+            horizontalPlacement: horizontalPlacement
         )
+    }
+
+    func updateFinderTypeSearch(enabled: Bool, problem: String?) {
+        state.finderTypeSearchEnabled = enabled
+        state.finderTypeSearchProblem = problem
     }
 
     func updateFinderRequest(inProgress: Bool) {
         state.isRequestingFinder = inProgress
     }
 
-    func updateLoginItem(enabled: Bool, requiresApproval: Bool, message: String?) {
+    func updateLanguage(selection: FolderitLanguage, resolved language: FolderitLanguage) {
+        if state.languageSelection != selection { state.languageSelection = selection }
+        guard state.language != language else { return }
+        state.language = language
+        window?.title = state.page.title(in: language)
+    }
+
+    func updateLoginItem(enabled: Bool, requiresApproval: Bool, errorDetail: String?) {
         state.loginItemEnabled = enabled
         state.loginItemRequiresApproval = requiresApproval
-        state.loginItemMessage = message
+        state.loginItemErrorDetail = errorDetail
     }
 
     func updateSoftwareUpdate(_ update: SoftwareUpdateState) {
@@ -265,7 +324,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             }
             window.setFrameAutosaveName(page.frameName)
         }
-        window.title = page.title
+        window.title = page.title(in: state.language)
         if NSApp.activationPolicy() == .accessory {
             promotedActivationPolicy = NSApp.setActivationPolicy(.regular)
         }
@@ -309,8 +368,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             onRefresh?()
         case .setAutomaticNavigation(let value): onSetAutomaticNavigation?(value)
         case .setSearchOverlayPosition(let position): onSetSearchOverlayPosition?(position)
+        case .setAutoNavigationEcho(let value): onSetAutoNavigationEcho?(value)
+        case .setDoubleTapOption(let value): onSetDoubleTapOption?(value)
+        case .setFinderTypeSearch(let value): onSetFinderTypeSearch?(value)
         case .setMenuBarIcon(let value): onSetMenuBarIcon?(value)
         case .setAppearance(let value): onSetAppearance?(value)
+        case .setGlassTransparency(let value): onSetGlassTransparency?(value)
+        case .setHorizontalPlacement(let value): onSetHorizontalPlacement?(value)
+        case .setLanguage(let language): onSetLanguage?(language)
         case .setLoginItem(let value): onSetLoginItem?(value)
         case .setAutomaticUpdateChecks(let value): onUpdateCheckPreferenceChanged?(value)
         case .checkForUpdates: onCheckForUpdates?()

@@ -1,5 +1,7 @@
 import AVFoundation
 import AppKit
+import FolderitServices
+import FolderitDomain
 import SwiftUI
 
 /// Frame times match the scenes in tools/onboarding-film/timeline.json.
@@ -17,11 +19,11 @@ enum GuideStage: Int, CaseIterable {
         }
     }
 
-    var caption: String {
+    func caption(in language: FolderitLanguage) -> String {
         switch self {
-        case .finder: "在 Finder 中打开目录"
-        case .panel: "打开面板，自动定位到刚才的目录"
-        case .search: "点搜索框，输入文件名并按回车"
+        case .finder: language.text("guide.finderStage")
+        case .panel: language.text("guide.panelStage")
+        case .search: language.text("guide.searchStage")
         }
     }
 
@@ -137,6 +139,15 @@ final class GuidePlayback: ObservableObject {
         wantsPlayback = false
     }
 
+    func jump(to target: GuideStage) {
+        stage = target
+        resumeTime = target.posterTime
+        ended = false
+        if let player {
+            player.seek(to: target.posterTime, toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+    }
+
     func toggle() {
         if ended {
             ended = false
@@ -181,9 +192,12 @@ private struct GuideVideoSurface: NSViewRepresentable {
 
 struct SetupFlowDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.controlActiveState) private var windowActivity
     @ObservedObject var playback: GuidePlayback
+    var glassTransparency: Double = 0.65
+    let language: FolderitLanguage
     private var storyboard: Bool { reduceMotion || !playback.hasMovie }
     private var showsCompletion: Bool { playback.ended && !storyboard }
     private var poster: NSImage? {
@@ -192,16 +206,16 @@ struct SetupFlowDemo: View {
             .flatMap(NSImage.init(contentsOf:))
     }
     private var controlLabel: String {
-        if storyboard { return playback.stage == .search ? "返回第一步" : "下一步" }
-        if playback.ended { return "重播演示" }
-        return playback.wantsPlayback ? "暂停演示" : "继续演示"
+        if storyboard { return language.text(playback.stage == .search ? "guide.firstStep" : "guide.next") }
+        if playback.ended { return language.text("guide.replay") }
+        return language.text(playback.wantsPlayback ? "guide.pause" : "guide.resume")
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color(nsColor: .windowBackgroundColor)
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .overlay {
+        Color(nsColor: .windowBackgroundColor)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                Group {
                     if let image = poster {
                         Image(nsImage: image).resizable().scaledToFit()
                     }
@@ -211,48 +225,91 @@ struct SetupFlowDemo: View {
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            HStack(spacing: 8) {
-                Text(showsCompletion ? "已在打开面板中选中文件" : playback.stage.caption)
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer(minLength: 2)
-                Button {
-                    if storyboard { playback.advanceStoryboard() } else { playback.toggle() }
-                } label: {
-                    Image(
-                        systemName: storyboard
-                            ? "arrow.right"
-                            : playback.ended
-                                ? "arrow.counterclockwise" : playback.wantsPlayback ? "pause.fill" : "play.fill"
-                    )
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 27, height: 23)
+            }
+            .overlay(alignment: .bottom) {
+                floatingControlCapsule
+                    .padding(10)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                if contrast == .increased {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                        .allowsHitTesting(false)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help(controlLabel)
-                .accessibilityLabel(controlLabel)
-                .accessibilityIdentifier("Folderit.Guide.Playback")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .frame(minHeight: 31)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .overlay(alignment: .top) { Divider() }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay {
-            if contrast == .increased {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-                    .allowsHitTesting(false)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(language.text("guide.accessibilityLabel"))
+            .onAppear { updateActivity() }
+            .onDisappear { playback.update(visibleAndActive: false, allowsMotion: false) }
+            .onChange(of: windowActivity) { _, _ in updateActivity() }
+            .onChange(of: reduceMotion) { _, _ in updateActivity() }
+    }
+
+    @ViewBuilder
+    private var floatingControlCapsule: some View {
+        let barContent = HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                ForEach(GuideStage.allCases, id: \.rawValue) { stage in
+                    let active = playback.stage == stage
+                    Button {
+                        playback.jump(to: stage)
+                    } label: {
+                        Capsule()
+                            .fill(active ? Color(nsColor: FolderitPalette.accent) : Color.secondary.opacity(0.45))
+                            .frame(width: active ? 16 : 6, height: 6)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 1)
+                            .contentShape(Rectangle())
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: playback.stage)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(language.text("guide.stepAccessibility", stage.rawValue, stage.caption(in: language)))
+                }
             }
+            Text(showsCompletion ? language.text("guide.completed") : playback.stage.caption(in: language))
+                .font(.system(size: 11.5, weight: .semibold))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button {
+                if storyboard { playback.advanceStoryboard() } else { playback.toggle() }
+            } label: {
+                Image(
+                    systemName: storyboard
+                        ? "arrow.right"
+                        : playback.ended
+                            ? "arrow.counterclockwise" : playback.wantsPlayback ? "pause.fill" : "play.fill"
+                )
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 26, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help(controlLabel)
+            .accessibilityLabel(controlLabel)
+            .accessibilityIdentifier("Folderit.Guide.Playback")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Folderit 操作演示")
-        .onAppear { updateActivity() }
-        .onDisappear { playback.update(visibleAndActive: false, allowsMotion: false) }
-        .onChange(of: windowActivity) { _, _ in updateActivity() }
-        .onChange(of: reduceMotion) { _, _ in updateActivity() }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+
+        if #available(macOS 26.0, *), !reduceTransparency, glassTransparency > 0.02 {
+            let style: Glass = glassTransparency >= 0.78 ? .clear : .regular
+            let veilOpacity = glassTransparency < 0.65 ? ((0.65 - glassTransparency) / 0.65) * 0.78 : 0
+            GlassEffectContainer(spacing: 8) {
+                barContent
+                    .background {
+                        if veilOpacity > 0 {
+                            Capsule().fill(Color(nsColor: .windowBackgroundColor).opacity(veilOpacity))
+                        }
+                    }
+                    .glassEffect(style, in: Capsule())
+            }
+        } else {
+            barContent
+                .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.75)
+                }
+        }
     }
 
     private func updateActivity() {

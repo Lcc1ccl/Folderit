@@ -55,23 +55,38 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
         let first = AppPreferences(defaults: defaults)
         #expect(!first.dismissedWelcome)
         #expect(first.automaticallyNavigate)
+        #expect(first.showsAutoNavigationEcho)
+        #expect(first.doubleTapOptionEnabled)
+        #expect(first.finderTypeSearch)
         #expect(first.showsMenuBarIcon)
         #expect(first.appearance == .system)
         #expect(first.searchOverlayPosition == .vertical)
+        #expect(abs(first.glassTransparency - 0.65) < 0.001)
+        #expect(first.overlayHorizontalPlacement == .leading)
         #expect(first.automaticallyCheckForUpdates)
         first.dismissedWelcome = true
         first.automaticallyNavigate = false
+        first.showsAutoNavigationEcho = false
+        first.doubleTapOptionEnabled = false
+        first.finderTypeSearch = false
         first.showsMenuBarIcon = false
         first.appearance = .dark
         first.searchOverlayPosition = .horizontal
+        first.glassTransparency = 0.88
+        first.overlayHorizontalPlacement = .centered
         first.automaticallyCheckForUpdates = false
 
         let reopened = AppPreferences(defaults: try #require(UserDefaults(suiteName: suite)))
         #expect(reopened.dismissedWelcome)
         #expect(!reopened.automaticallyNavigate)
+        #expect(!reopened.showsAutoNavigationEcho)
+        #expect(!reopened.doubleTapOptionEnabled)
+        #expect(!reopened.finderTypeSearch)
         #expect(!reopened.showsMenuBarIcon)
         #expect(reopened.appearance == .dark)
         #expect(reopened.searchOverlayPosition == .horizontal)
+        #expect(abs(reopened.glassTransparency - 0.88) < 0.001)
+        #expect(reopened.overlayHorizontalPlacement == .centered)
         #expect(!reopened.automaticallyCheckForUpdates)
     }
 }

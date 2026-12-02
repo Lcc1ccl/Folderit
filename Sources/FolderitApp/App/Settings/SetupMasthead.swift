@@ -1,4 +1,5 @@
 import AppKit
+import FolderitDomain
 import SwiftUI
 
 struct FolderitMark: View {
@@ -24,25 +25,27 @@ struct SetupMasthead: View {
     enum Mode {
         case setup, navigation, search
 
-        var title: String {
+        func title(in language: FolderitLanguage) -> String {
             switch self {
-            case .setup: "沿用 Finder 的位置"
-            case .navigation: "试试自动定位"
-            case .search: "试试文件搜索"
+            case .setup: language.text("guide.setupTitle")
+            case .navigation: language.text("guide.navigationTitle")
+            case .search: language.text("guide.searchTitle")
             }
         }
 
-        var detail: String {
+        func detail(in language: FolderitLanguage) -> String {
             switch self {
-            case .setup: "在 Finder 中打开一个目录。下次打开或保存文件时，Folderit 会帮你定位到那里。"
-            case .navigation: "先在 Finder 中打开一个目录，再打开下方的试用面板。面板会自动定位到这个目录。"
-            case .search: "打开下方的试用面板，在附着的搜索框中输入文件或目录名。按回车即可定位。"
+            case .setup: language.text("guide.setupDetail")
+            case .navigation: language.text("guide.navigationDetail")
+            case .search: language.text("guide.searchDetail")
             }
         }
     }
 
     let mode: Mode
     let playback: GuidePlayback
+    var glassTransparency: Double = 0.65
+    let language: FolderitLanguage
     @State private var compact = false
 
     var body: some View {
@@ -52,7 +55,7 @@ struct SetupMasthead: View {
             : AnyLayout(HStackLayout(spacing: 22))
         layout {
             introduction.frame(maxWidth: .infinity, alignment: .leading)
-            SetupFlowDemo(playback: playback)
+            SetupFlowDemo(playback: playback, glassTransparency: glassTransparency, language: language)
                 .frame(minWidth: compact ? 0 : 376, maxWidth: compact ? .infinity : 376)
         }
         .padding(.vertical, 8)
@@ -66,10 +69,10 @@ struct SetupMasthead: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(mode.title)
+            Text(mode.title(in: language))
                 .font(.system(size: 27, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text(mode.detail)
+            Text(mode.detail(in: language))
                 .font(.system(size: 13))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)

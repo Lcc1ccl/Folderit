@@ -1,4 +1,5 @@
 import CoreServices
+import FolderitDomain
 import Foundation
 
 public enum SpotlightSearchError: LocalizedError, Sendable {
@@ -7,10 +8,11 @@ public enum SpotlightSearchError: LocalizedError, Sendable {
     case permissionDenied
 
     public var errorDescription: String? {
-        switch self {
-        case .unavailable: "Spotlight 搜索暂不可用，请重新输入名称。"
-        case .timedOut: "Spotlight 搜索超时，请输入更完整的名称。"
-        case .permissionDenied: "没有权限读取匹配项，请检查文件访问权限。"
+        let language = FolderitLanguage.current
+        return switch self {
+        case .unavailable: language.text("error.spotlightUnavailable")
+        case .timedOut: language.text("error.spotlightTimeout")
+        case .permissionDenied: language.text("error.searchPermissionDenied")
         }
     }
 }

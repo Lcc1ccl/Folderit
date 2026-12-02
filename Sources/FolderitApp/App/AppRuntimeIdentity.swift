@@ -1,4 +1,5 @@
 import AppKit
+import FolderitDomain
 import FolderitServices
 import Foundation
 
@@ -46,7 +47,7 @@ enum AppRuntimeIdentity {
             }
         }
         throw CocoaError(.fileNoSuchFile, userInfo: [
-            NSLocalizedDescriptionKey: "找不到引导资源，请从 Folderit 的项目根目录运行 swift run FolderitApp。"
+            NSLocalizedDescriptionKey: FolderitLanguage.current.text("error.guideAssetsMissing")
         ])
     }
 
@@ -79,8 +80,16 @@ enum AppRuntimeIdentity {
             let source = projectRoot.appendingPathComponent("scripts/resources/Guide").appendingPathComponent(name)
             try fm.copyItem(at: source, to: guide.appendingPathComponent(name))
         }
-        let localization = projectRoot.appendingPathComponent("scripts/resources/zh-Hans.lproj")
-        try fm.copyItem(at: localization, to: resources.appendingPathComponent("zh-Hans.lproj"))
+        let localizationRoot = projectRoot.appendingPathComponent("Sources/FolderitDomain/Resources")
+        for language in ManagedAppBundleDescriptor.localizations {
+            let name = "\(language).lproj"
+            let source = localizationRoot.appendingPathComponent(name, isDirectory: true)
+            let target = resources.appendingPathComponent(name, isDirectory: true)
+            try fm.createDirectory(at: target, withIntermediateDirectories: true)
+            for table in ["Localizable.strings", "InfoPlist.strings"] {
+                try fm.copyItem(at: source.appendingPathComponent(table), to: target.appendingPathComponent(table))
+            }
+        }
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try data.write(to: contents.appendingPathComponent("Info.plist"), options: .atomic)
         try run("/usr/bin/codesign", ["--force", "--sign", "-", "--timestamp=none", app.path])

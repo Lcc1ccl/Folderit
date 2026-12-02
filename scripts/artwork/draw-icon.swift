@@ -48,6 +48,28 @@ canvas.restoreGState()
 paint(tile, from: color(0x465BC4), to: color(0x20264B),
       start: CGPoint(x: 28, y: 12), end: CGPoint(x: 89, y: 115))
 
+// Soft top radial glow and glass rim to give the backdrop tile macOS 27 depth.
+canvas.saveGState()
+canvas.addPath(tile)
+canvas.clip()
+if let glow = CGGradient(
+    colorsSpace: colorSpace,
+    colors: [color(0xFFFFFF, alpha: 0.24), color(0xFFFFFF, alpha: 0.0)] as CFArray,
+    locations: [0, 1]
+) {
+    canvas.drawRadialGradient(
+        glow,
+        startCenter: CGPoint(x: 42, y: 22), startRadius: 0,
+        endCenter: CGPoint(x: 42, y: 22), endRadius: 72,
+        options: []
+    )
+}
+canvas.addPath(tile)
+canvas.setLineWidth(2.4)
+canvas.setStrokeColor(color(0xFFFFFF, alpha: 0.26))
+canvas.strokePath()
+canvas.restoreGState()
+
 // The raised back tab and folded front edge keep the folder legible at Finder's smallest size.
 let back = CGMutablePath()
 back.move(to: CGPoint(x: 32, y: 46))
@@ -76,13 +98,42 @@ front.addQuadCurve(to: CGPoint(x: 84, y: 90), control: CGPoint(x: 91, y: 90))
 front.addLine(to: CGPoint(x: 41, y: 90))
 front.addQuadCurve(to: CGPoint(x: 33, y: 80), control: CGPoint(x: 31, y: 90))
 front.closeSubpath()
-paint(front, from: color(0xF0F2FF), to: color(0xA7B4FF),
+canvas.saveGState()
+canvas.setShadow(offset: CGSize(width: 0, height: -2.0), blur: 3.4,
+                 color: color(0x161D46, alpha: 0.34))
+canvas.addPath(front)
+canvas.setFillColor(color(0xC5CEFF))
+canvas.fillPath()
+canvas.restoreGState()
+paint(front, from: color(0xF6F7FF), to: color(0x9EAEFF),
       start: CGPoint(x: 55, y: 54), end: CGPoint(x: 71, y: 91))
+
+// Specular top edge along the front glass plate.
+canvas.saveGState()
+canvas.addPath(front)
+canvas.clip()
+canvas.setLineCap(.round)
+canvas.setLineWidth(2.0)
+canvas.setStrokeColor(color(0xFFFFFF, alpha: 0.72))
+canvas.move(to: CGPoint(x: 40, y: 55))
+canvas.addQuadCurve(to: CGPoint(x: 46, y: 53.5), control: CGPoint(x: 41, y: 53.5))
+canvas.addLine(to: CGPoint(x: 94, y: 53.5))
+canvas.strokePath()
+canvas.restoreGState()
 
 // One turn into a directory. Rounded joins match the fold at the leading edge.
 canvas.setLineCap(.round)
 canvas.setLineJoin(.round)
 canvas.setLineWidth(4.8)
+canvas.setStrokeColor(color(0xFFFFFF, alpha: 0.55))
+canvas.move(to: CGPoint(x: 52, y: 66.2))
+canvas.addLine(to: CGPoint(x: 52, y: 71.2))
+canvas.addQuadCurve(to: CGPoint(x: 57, y: 76.2), control: CGPoint(x: 52, y: 76.2))
+canvas.addLine(to: CGPoint(x: 77, y: 76.2))
+canvas.addLine(to: CGPoint(x: 70, y: 69.2))
+canvas.move(to: CGPoint(x: 77, y: 76.2))
+canvas.addLine(to: CGPoint(x: 70, y: 83.2))
+canvas.strokePath()
 canvas.setStrokeColor(color(0x35479B))
 canvas.move(to: CGPoint(x: 52, y: 65))
 canvas.addLine(to: CGPoint(x: 52, y: 70))

@@ -1,4 +1,5 @@
 import AppKit
+import FolderitDomain
 
 /// Run the trial in its own process. Folderit sees the exact same foreground
 /// AppKit panel and Accessibility boundary it uses with another application.
@@ -6,7 +7,7 @@ import AppKit
 enum TrialPanel {
     static let argument = "--try-panel"
 
-    static func run(parent: pid_t) -> Never {
+    static func run(parent: pid_t, language: FolderitLanguage) -> Never {
         guard parent > 1, getppid() == parent else { exit(0) }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -20,8 +21,8 @@ enum TrialPanel {
         exitMonitor.resume()
 
         let panel = NSOpenPanel()
-        panel.title = "Folderit 试用"
-        panel.message = "试试附着的搜索框。选择一个文件或点按取消，即可结束试用。"
+        panel.title = language.text("trial.title")
+        panel.message = language.text("trial.message")
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         DispatchQueue.main.async {

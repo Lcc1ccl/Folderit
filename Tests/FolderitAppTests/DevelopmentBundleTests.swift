@@ -5,7 +5,7 @@ import Testing
 @testable import FolderitServices
 
 struct DevelopmentBundleTests {
-    @Test func bundledGuideAndSignatureSurviveInterruptedUpgrade() throws {
+    @Test func bundledResourcesAndSignatureSurviveInterruptedUpgrade() throws {
         let files = FileManager.default
         // Use the checkout's ignored build folder, never a user's installed copy.
         let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -18,7 +18,18 @@ struct DevelopmentBundleTests {
         try Data("#!/bin/sh\nexit 0\n".utf8).write(to: fixture)
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fixture.path)
         try AppRuntimeIdentity.prepareDevelopmentBundle(at: app, executable: fixture, projectRoot: project)
-        #expect(Bundle(url: app)?.bundleIdentifier == ManagedAppBundleDescriptor.developmentBundleIdentifier)
+        let bundle = try #require(Bundle(url: app))
+        #expect(bundle.bundleIdentifier == ManagedAppBundleDescriptor.developmentBundleIdentifier)
+        let languages = ["en", "zh-Hans", "ko", "ja", "es", "pt"]
+        #expect(Set(bundle.localizations) == Set(languages))
+        for language in languages {
+            for table in ["Localizable.strings", "InfoPlist.strings"] {
+                let path = "\(language).lproj/\(table)"
+                let bundled = app.appendingPathComponent("Contents/Resources/\(path)")
+                let source = project.appendingPathComponent("Sources/FolderitDomain/Resources/\(path)")
+                #expect(try Data(contentsOf: bundled) == Data(contentsOf: source))
+            }
+        }
         let video = app.appendingPathComponent("Contents/Resources/Guide/FinderToPanel.mp4")
         #expect(
             try Data(contentsOf: video)
