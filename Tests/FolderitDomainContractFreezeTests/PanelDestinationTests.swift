@@ -14,7 +14,8 @@ struct PanelDestinationTests {
     @Test func packageSearchHitsBehaveLikeDocuments() throws {
         let app = URL(fileURLWithPath: "/System/Applications/TextEdit.app", isDirectory: false)
         let intended = try PathTransferService.destination(for: app, in: dialog(.openPanel))
-        #expect(intended.selection == app)
+        // Standardizing a bundle URL can add a trailing slash on macOS.
+        #expect(intended.selection?.path == app.path)
         #expect(intended.directory.path == "/System/Applications")
         #expect(try PathTransferService.destination(for: app, in: dialog(.savePanel)).selection == nil)
         #expect(throws: FolderitError.pathApplyFailed(.unsupportedDialog)) {
