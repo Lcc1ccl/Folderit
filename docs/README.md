@@ -39,6 +39,10 @@ scripts/package.sh --universal --archive
 
 产物写入 `dist/`。脚本会校验架构和签名，再解压 ZIP 复核签名并输出 SHA-256。独立构建可通过 `FOLDERIT_BUILD_DIR` 与 `FOLDERIT_OUTPUT_DIR` 指定构建缓存和产物目录。图标可用 `scripts/artwork/regenerate.sh` 从仓库内的矢量绘制代码重新生成。
 
+### GitHub Actions 构建
+
+[macOS Build](https://github.com/Lcc1ccl/Folderit/actions/workflows/macos.yml) 在 `main` 更新、指向 `main` 的 PR 和手动运行时执行 Swift 测试并构建 Universal ZIP。`main` 的成功运行会上传 ZIP 到 **Artifacts**，保留 30 天。包使用 ad hoc 签名，构建日志包含 SHA-256。
+
 ### 更新本机安装
 
 ```sh
@@ -74,4 +78,3 @@ FOLDERIT_BUILD_NUMBER=6 FOLDERIT_NOTARY_PROFILE=folderit scripts/package.sh --un
 - 在有图形会话的 Mac 上运行 `FOLDERIT_LIVE_OVERLAY=1 swift test --filter SearchOverlayTests` 可检验原生目录行的图钉与定位按钮。
 - [0.3.0 使用体验验收](verification/2026-12-02-product-experience.md) 记录首次运行、动效和宿主面板实测。
 - [2026 年 11 月真机记录](verification/2026-11-28-mvp.md) 记录当时测试的宿主、系统版本与结果。
-- [已知问题](KNOWN_ISSUES.md) 与[旧版技术设计](folderit_技术设计文档（codex交付版）.md) 保留实现沿革。

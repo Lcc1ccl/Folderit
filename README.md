@@ -1,45 +1,81 @@
-<img src="docs/images/folderit.png" alt="" width="72">
+<p align="center">
+  <img src="docs/images/folderit.png" alt="" width="96">
+</p>
 
-# Folderit
+<h1 align="center">Folderit</h1>
 
-在 Finder 中找到的目录，打开或保存文件时直接用。
+<p align="center"><strong>在 Finder 找到的文件夹，打开或保存文件时接着用。</strong></p>
+<p align="center">macOS 14 或更新版本 · Apple 芯片与 Intel Mac</p>
 
-Folderit 是一款 macOS 14 及以上版本的菜单栏工具。比如，你刚在 Finder 里看完一组照片，切回浏览器上传时，系统文件面板会自动定位到那个目录。选哪张照片、是否上传，仍由你在浏览器中确认。
+<p align="center">
+  <a href="#安装">安装</a> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="https://github.com/Lcc1ccl/Folderit/issues">反馈问题</a>
+</p>
 
-![Folderit 演示：打开 Finder 目录，文件面板自动跟随，再搜索并定位文件](docs/images/folderit-demo.gif)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="scripts/resources/Guide/completed.png">
+    <img src="docs/images/folderit-demo.gif" width="720" alt="在 Finder 打开项目文件夹，系统打开面板自动切换到该目录，随后用 Folderit 搜索并选中文件">
+  </picture>
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
-  <img src="docs/images/search-light.png" width="352" alt="在示例目录中搜索“设计”，当前打开的 Finder 目录排在 Spotlight 匹配项上方">
-</picture>
+刚在 Finder 里看完一组照片？切到浏览器上传时，Folderit 会把系统文件面板带到同一个文件夹。你可以直接选照片，或在面板旁搜索文件名。
 
-## 从源码开始
+## 功能
 
-需要一台 Mac 和带 Swift 6 的 Xcode 工具链。在项目根目录运行以下命令。引导演示已预渲染，构建应用无需安装 Node.js。
+- **跟随 Finder。** 新打开的标准文件面板自动定位到最近聚焦且仍然打开的 Finder 文件夹。
+- **常用位置。** 展开搜索框即可访问已钉住的文件夹、Finder 窗口和最近目录。
+- **在面板内找文件。** 用 Spotlight 按名称搜索，选中结果后跳到对应位置。在保存面板里切换位置时，已输入的文件名会保留。
+
+## 安装
+
+### 下载试用构建
+
+登录 GitHub，打开 [macOS Build](https://github.com/Lcc1ccl/Folderit/actions/workflows/macos.yml?query=branch%3Amain+is%3Asuccess)，进入最近一次通过的构建，在 **Artifacts** 下载 **Folderit-…-macOS-universal.zip**。解压后，将 **Folderit.app** 移到「应用程序」再打开。
+
+CI 试用包使用 ad hoc 签名，未经过 Apple 公证。若 macOS 阻止打开，可以在自己的 Mac 上从源码构建。
+
+### 从源码构建
+
+需要带 Swift 6 的 Xcode 工具链。演示素材已预渲染，构建应用无需 Node.js。
 
 ```sh
+git clone https://github.com/Lcc1ccl/Folderit.git
+cd Folderit
 scripts/package.sh
 open -R dist/Folderit.app
 ```
 
-在 Finder 中将生成的 **Folderit.app** 放进「应用程序」，再双击打开。先确定安装位置，再授权，方便以后在系统设置中找到同一份应用。
+在 Finder 中把生成的 **Folderit.app** 移到「应用程序」后打开。macOS 会按所使用的应用副本记录授权。
 
-后续本机更新使用 `scripts/package.sh --universal --update-local`。脚本会签名、覆盖安装并启动新版。[本机更新说明](docs/README.md#更新本机安装)
+## 快速上手
 
-## 首次使用
+1. 按首次引导授予**辅助功能**权限，让 Folderit 识别标准文件面板并在其中定位。
+2. 点击**连接 Finder**，允许 Folderit 读取当前打开的文件夹。也可以稍后连接，先用面板搜索。
+3. 在 Finder 中打开一个文件夹，再点击引导里的**打开试用面板**。也可切到文本编辑，按 <kbd>⌘</kbd><kbd>O</kbd> 打开系统面板。
 
-<img src="docs/images/onboarding.png" width="600" alt="Folderit 首次使用窗口展示 Finder 目录如何跟随到文件面板，并提供辅助功能和 Finder 自动化的授权入口">
+展开面板旁的搜索框，输入名称后按 <kbd>↑</kbd> / <kbd>↓</kbd> 选择，按 <kbd>↩</kbd> 定位，按 <kbd>Esc</kbd> 收起。悬停文件夹行即可点击图钉。最后仍在原面板确认打开或保存。
 
-1. 在引导中允许「辅助功能」。Folderit 用这项权限识别系统文件面板，并在面板内切换目录。
-2. 允许「Finder 自动化」即可跟随最近使用的 Finder 目录。也可稍后连接 Finder，先用搜索。
-3. 在 Finder 中打开一个目录，回到 Folderit 点「打开试用面板」。你也可以在文本编辑中按 **⌘O** 试用。
-4. 点击面板旁的搜索框，依次查看已钉住、当前 Finder 窗口和最近用过的目录。悬停目录行后点击右侧图钉即可钉住，再点实心图钉取消。
-5. 输入名称，最近目录的位置会显示 Spotlight 搜索结果。已钉住目录保留在顶部，匹配的窗口目录排在第二栏。按 **↑ / ↓** 选择，**Return** 定位，**Esc** 收起。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
+  <img src="docs/images/search-light.png" width="352" alt="搜索结果按已钉住、Finder 窗口和 Spotlight 匹配分组">
+</picture>
 
-保存文稿时，选中搜索结果只改变保存位置，已填的文件名会保留。可以在设置中检查权限、切换自动定位、设置登录时启动、隐藏菜单栏图标或选择外观。菜单栏图标隐藏后，从 Finder 或 Spotlight 打开 Folderit 即可回到设置。
+菜单栏图标可打开设置，调整自动定位、登录时启动和外观。隐藏图标后，从 Finder 或 Spotlight 打开 Folderit 即可回到设置。
 
 ## 兼容性与隐私
 
-Folderit 通过 macOS 的辅助功能、Finder 和 Spotlight 在本机工作。搜索覆盖当前用户有权访问且已建立索引的位置。Chrome、文本编辑和独立 AppKit 宿主的标准面板已有分场景实测记录。自绘文件选择器不在当前支持范围内。
+Folderit 支持 macOS 标准的打开、保存和选择文件夹面板。Chrome、文本编辑和独立 AppKit 测试应用已有实测记录。第三方应用的自绘文件选择器可能不受支持。详见[标准面板兼容性记录](docs/verification/2026-11-28-mvp.md)。
 
-[0.3.0 使用体验验收](docs/verification/2026-12-02-product-experience.md) · [开发与验证](docs/README.md) · [兼容性实测](docs/verification/2026-11-28-mvp.md) · [Apache License 2.0](LICENSE)
+Finder 位置读取、Spotlight 查询和文件定位都在本机完成。搜索结果取决于 macOS 索引、当前用户的文件权限和面板允许的类型。
+
+## 开发与反馈
+
+欢迎提交问题或改进建议。报告兼容性问题时，请附上 macOS 版本、应用名称和面板类型。
+
+[构建、测试与签名](docs/README.md) · [GitHub Issues](https://github.com/Lcc1ccl/Folderit/issues)
+
+## 许可证
+
+[Apache License 2.0](LICENSE)

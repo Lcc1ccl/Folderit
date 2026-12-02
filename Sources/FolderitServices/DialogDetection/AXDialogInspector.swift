@@ -26,10 +26,15 @@ public struct AXDialogInspector: AXDialogInspecting {
         else { return nil }
         let frame = ScreenCoordinateNormalizer.appKitFrame(fromTopLeftFrame: rawFrame)
         let parentFrame = AX.frame(panel.window).map(ScreenCoordinateNormalizer.appKitFrame)
-        guard [frame, parentFrame].compactMap({ $0 }).contains(where: {
-            abs($0.minX - snapshot.bounds.minX) < 5 && abs($0.minY - snapshot.bounds.minY) < 5
-                && abs($0.width - snapshot.bounds.width) < 5 && abs($0.height - snapshot.bounds.height) < 5
-        }) else { return nil }
+        let bounds = snapshot.bounds
+        func matchesSnapshot(_ candidate: CGRect) -> Bool {
+            let xDelta = abs(candidate.minX - bounds.minX)
+            let yDelta = abs(candidate.minY - bounds.minY)
+            let widthDelta = abs(candidate.width - bounds.width)
+            let heightDelta = abs(candidate.height - bounds.height)
+            return xDelta < 5 && yDelta < 5 && widthDelta < 5 && heightDelta < 5
+        }
+        guard matchesSnapshot(frame) || parentFrame.map(matchesSnapshot) == true else { return nil }
         return DialogContext(
             id: panel.id, ownerPID: snapshot.ownerPID, windowID: snapshot.windowID,
             frame: frame, kind: panel.kind, appBundleID: frontmostApp.bundleIdentifier,
