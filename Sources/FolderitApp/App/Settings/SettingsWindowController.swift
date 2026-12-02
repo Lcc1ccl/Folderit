@@ -17,7 +17,7 @@ enum SettingsPage {
 
     var initialSize: CGSize {
         switch self {
-        case .onboarding: CGSize(width: 760, height: 530)
+        case .onboarding: CGSize(width: 760, height: 566)
         case .settings: CGSize(width: 604, height: 504)
         }
     }

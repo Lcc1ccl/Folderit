@@ -11,7 +11,13 @@ final class DialogSearchSession {
     let finderLookup: FinderLookup
     let search: Search
     let navigate: Navigate
-    var onUpdate: ([URL], [URL], SearchOverlayStatus?) -> Void = { _, _, _ in }
+    private let recentLookup: @Sendable () async throws -> [URL]
+    private var pinned: [URL]
+    private var recent: [URL] = []
+    private var recentTask: Task<Void, Never>?
+    private var recentStatus: SearchOverlayStatus?
+    var onPinnedChanged: ([URL]) -> Void = { _ in }
+    var onUpdate: (SearchOverlayResults, SearchOverlayStatus?) -> Void = { _, _ in }
     var onApplied: () -> Void = {}
     private(set) var dialog: DialogContext?
     private(set) var expanded = false
@@ -36,10 +42,13 @@ final class DialogSearchSession {
         if !enabled { userDidInteract() }
     }
 
-    init(finderLookup: @escaping FinderLookup, search: @escaping Search, navigate: @escaping Navigate) {
+    init(finderLookup: @escaping FinderLookup, search: @escaping Search, navigate: @escaping Navigate,
+         pinned: [URL] = [], recentLookup: @escaping @Sendable () async throws -> [URL] = { [] }) {
         self.finderLookup = finderLookup
         self.search = search
         self.navigate = navigate
+        self.pinned = pinned
+        self.recentLookup = recentLookup
     }
 
     func setDialog(_ next: DialogContext?, liveWindows: Set<DialogWindowID>) {
@@ -52,6 +61,9 @@ final class DialogSearchSession {
         lookupTask?.cancel()
         navigationTask?.cancel()
         searchTask?.cancel()
+        recentTask?.cancel()
+        recent = []
+        recentStatus = nil
         expanded = false
         query = ""
         finder = []
@@ -108,6 +120,7 @@ final class DialogSearchSession {
     func expand() {
         userDidInteract()
         expanded = true
+        refreshRecent()
         refreshFinder()
         publish()
     }
@@ -116,6 +129,7 @@ final class DialogSearchSession {
         userDidInteract()
         if navigationStatus == .navigating { navigationTask?.cancel() }
         expanded = false
+        recentTask?.cancel()
         lookupTask?.cancel()
         searchTask?.cancel()
         query = ""
@@ -158,7 +172,38 @@ final class DialogSearchSession {
             changeQuery(query)
         } else if query.isEmpty && finderStatus == .finderUnavailable {
             refreshFinder()
+        } else if query.isEmpty && recentStatus != nil {
+            refreshRecent()
         }
+    }
+
+    private func refreshRecent() {
+        recentTask?.cancel()
+        recentTask = Task {
+            do {
+                let directories = try await recentLookup()
+                try Task.checkCancellation()
+                recent = directories
+                recentStatus = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                recent = []
+                recentStatus = .recentsUnavailable(error.localizedDescription)
+            }
+            publish()
+        }
+    }
+
+    func togglePin(_ url: URL) {
+        guard expanded, dialog != nil, url.isFileURL, url.hasDirectoryPath else { return }
+        let path = url.standardizedFileURL.path
+        if pinned.contains(where: { $0.standardizedFileURL.path == path }) {
+            pinned.removeAll { $0.standardizedFileURL.path == path }
+        } else {
+            pinned.append(URL(fileURLWithPath: path, isDirectory: true))
+        }
+        onPinnedChanged(pinned)
+        publish()
     }
 
     func select(_ url: URL) {
@@ -193,12 +238,10 @@ final class DialogSearchSession {
     }
 
     private func publish() {
-        let matching = finder.filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) }
-        let pinned = Set(matching.map { $0.standardizedFileURL.path })
-        let global = hits.filter { !pinned.contains($0.standardizedFileURL.path) }
-        let empty = expanded && matching.isEmpty && global.isEmpty
+        let results = SearchOverlayResults(query: query, pinned: pinned, finder: finder, recent: recent, hits: hits)
+        let empty = expanded && results.firstMatch == nil
         let emptyStatus: SearchOverlayStatus = query.isEmpty ? .prompt : .noResults
-        let status = navigationStatus ?? searchStatus ?? (query.isEmpty ? finderStatus : nil)
-        onUpdate(matching, global, status ?? (empty ? emptyStatus : nil))
+        let status = navigationStatus ?? searchStatus ?? (expanded && query.isEmpty ? finderStatus ?? recentStatus : nil)
+        onUpdate(results, status ?? (empty ? emptyStatus : nil))
     }
 }

@@ -52,7 +52,8 @@ final class AppBootstrap {
                 }
                 throw error
             }
-        }
+        },
+        pinned: preferences.pinnedDirectories, recentLookup: FilePanelRecentDirectories.load
         )
     }
 
@@ -66,9 +67,11 @@ final class AppBootstrap {
         overlay.onCollapse = { [weak self] in self?.session.collapse() }
         overlay.onQueryChanged = { [weak self] in self?.session.changeQuery($0) }
         overlay.onSelect = { [weak self] in self?.session.select($0) }
+        overlay.onTogglePin = { [weak self] in self?.session.togglePin($0) }
+        session.onPinnedChanged = { [preferences] in preferences.pinnedDirectories = $0 }
         overlay.onRetry = { [weak self] in self?.session.retrySearch() }
-        session.onUpdate = { [weak self] finder, results, status in
-            self?.overlay.update(finder: finder, results: results, status: status)
+        session.onUpdate = { [weak self] results, status in
+            self?.overlay.update(results: results, status: status)
         }
         session.onApplied = { [weak self] in
             self?.overlay.collapse()

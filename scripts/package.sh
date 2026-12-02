@@ -28,7 +28,7 @@ for option in "$@"; do
     esac
 done
 
-guide_assets=(FinderToPanel.mp4 stage-1.png stage-2.png stage-3.png)
+guide_assets=(FinderToPanel.mp4 stage-1.png stage-2.png stage-3.png completed.png)
 for asset in "${guide_assets[@]}"; do
     if [[ ! -s "scripts/resources/Guide/$asset" ]]; then
         echo "Missing onboarding resource: scripts/resources/Guide/$asset" >&2

@@ -2,15 +2,15 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// Frame times match the three scenes in tools/onboarding-film/src.tsx.
+/// Frame times match the scenes in tools/onboarding-film/timeline.json.
 enum GuideStage: Int, CaseIterable {
     case finder = 1
     case panel, search
 
     init(seconds: Double) {
-        if seconds < 76.0 / 30.0 {
+        if seconds < 120.0 / 30.0 {
             self = .finder
-        } else if seconds < 182.0 / 30.0 {
+        } else if seconds < 270.0 / 30.0 {
             self = .panel
         } else {
             self = .search
@@ -19,9 +19,9 @@ enum GuideStage: Int, CaseIterable {
 
     var caption: String {
         switch self {
-        case .finder: "在 Finder 打开目录"
-        case .panel: "文件面板自动定位"
-        case .search: "搜索并选中文件"
+        case .finder: "在 Finder 中打开目录"
+        case .panel: "打开面板，自动定位到刚才的目录"
+        case .search: "点搜索框，输入文件名并按回车"
         }
     }
 
@@ -37,16 +37,11 @@ enum GuideStage: Int, CaseIterable {
     var posterTime: CMTime {
         let frame: Int64 =
             switch self {
-            case .finder: 52
-            case .panel: 160
-            case .search: 246
+            case .finder: 90
+            case .panel: 234
+            case .search: 387
             }
         return CMTime(value: frame, timescale: 30)
-    }
-
-    var poster: NSImage? {
-        Bundle.main.url(forResource: "stage-\(rawValue)", withExtension: "png", subdirectory: "Guide")
-            .flatMap(NSImage.init(contentsOf:))
     }
 }
 
@@ -161,7 +156,7 @@ private struct GuideVideoSurface: NSViewRepresentable {
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
             wantsLayer = true
-            videoLayer.videoGravity = .resizeAspectFill
+            videoLayer.videoGravity = .resizeAspect
             layer?.addSublayer(videoLayer)
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) unavailable") }
@@ -186,9 +181,16 @@ private struct GuideVideoSurface: NSViewRepresentable {
 
 struct SetupFlowDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.controlActiveState) private var windowActivity
     @ObservedObject var playback: GuidePlayback
     private var storyboard: Bool { reduceMotion || !playback.hasMovie }
+    private var showsCompletion: Bool { playback.ended && !storyboard }
+    private var poster: NSImage? {
+        let name = showsCompletion ? "completed" : "stage-\(playback.stage.rawValue)"
+        return Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Guide")
+            .flatMap(NSImage.init(contentsOf:))
+    }
     private var controlLabel: String {
         if storyboard { return playback.stage == .search ? "返回第一步" : "下一步" }
         if playback.ended { return "重播演示" }
@@ -196,19 +198,22 @@ struct SetupFlowDemo: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            if let image = playback.stage.poster {
-                Image(nsImage: image).resizable().scaledToFill().accessibilityHidden(true)
-            } else {
-                Color(nsColor: .windowBackgroundColor)
-            }
-            if !storyboard, let player = playback.player {
-                GuideVideoSurface(player: player).allowsHitTesting(false).accessibilityHidden(true)
-            }
+        VStack(spacing: 0) {
+            Color(nsColor: .windowBackgroundColor)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay {
+                    if let image = poster {
+                        Image(nsImage: image).resizable().scaledToFit()
+                    }
+                    if !storyboard, let player = playback.player {
+                        GuideVideoSurface(player: player)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             HStack(spacing: 8) {
-                Text(playback.stage.caption)
+                Text(showsCompletion ? "已在打开面板中选中文件" : playback.stage.caption)
                     .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
                 Spacer(minLength: 2)
                 Button {
                     if storyboard { playback.advanceStoryboard() } else { playback.toggle() }
@@ -221,20 +226,27 @@ struct SetupFlowDemo: View {
                     )
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 27, height: 23)
-                    .background(.white.opacity(0.13), in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 .help(controlLabel)
                 .accessibilityLabel(controlLabel)
                 .accessibilityIdentifier("Folderit.Guide.Playback")
             }
-            .foregroundStyle(.white)
             .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(Color(red: 0.075, green: 0.19, blue: 0.17))
+            .padding(.vertical, 4)
+            .frame(minHeight: 31)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .overlay(alignment: .top) { Divider() }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Folderit 操作演示")
         .onAppear { updateActivity() }

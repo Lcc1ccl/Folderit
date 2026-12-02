@@ -5,18 +5,16 @@ import SwiftUI
 struct SettingsContent: View {
     @Bindable var state: SettingsWindowState
     let act: (SettingsAction) -> Void
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.controlActiveState) private var windowActivity
 
     private var stateAnimation: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
 
     private var isSetup: Bool { state.page == .onboarding }
     private var canTry: Bool { state.permission?.accessibilityGranted == true }
-    private let actionFill = Color(red: 0.055, green: 0.32, blue: 0.30)
-    private var ink: Color {
-        scheme == .dark
-            ? Color(red: 0.50, green: 0.84, blue: 0.77)
-            : Color(red: 0.075, green: 0.39, blue: 0.37)
+    private var primaryButtonText: Color {
+        windowActivity == .inactive ? .primary : Color(nsColor: FolderitPalette.onAccent)
     }
 
     var body: some View {
@@ -68,7 +66,7 @@ struct SettingsContent: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Folderit")
-                    .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .font(.system(size: 25, weight: .semibold))
                 Text(statusDescription)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -140,7 +138,7 @@ struct SettingsContent: View {
             }
             .toggleStyle(.switch)
             .background(rowSurface)
-            .tint(ink)
+            .tint(Color(nsColor: FolderitPalette.accent))
         }
     }
 
@@ -153,9 +151,9 @@ struct SettingsContent: View {
                     act(.refresh)
                 } label: {
                     Label(refreshTitle, systemImage: "arrow.clockwise")
+                        .foregroundStyle(state.refreshStatus == .refreshing ? Color.secondary : Color(nsColor: FolderitPalette.accent))
                 }
                 .buttonStyle(.link)
-                .foregroundStyle(ink)
                 .disabled(state.refreshStatus == .refreshing)
                 .accessibilityLabel("重新检查权限")
                 .accessibilityValue(refreshTitle)
@@ -196,9 +194,8 @@ struct SettingsContent: View {
         return HStack(alignment: .center, spacing: 12) {
             Image(systemName: accessibility ? "accessibility" : "macwindow.on.rectangle")
                 .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(ink)
+                .foregroundStyle(.secondary)
                 .frame(width: 32, height: 32)
-                .background(ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -220,22 +217,23 @@ struct SettingsContent: View {
             if allowed == true {
                 Label("已允许", systemImage: "checkmark.circle.fill")
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(ink)
-                    .transition(
-                        reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+                    .foregroundStyle(.secondary)
+                    .transition(reduceMotion ? .identity : .opacity)
             } else if allowed == nil {
                 Text("检查中…").font(.callout).foregroundStyle(.secondary)
             } else {
                 let label = hasRequested ? "前往设置…" : (accessibility ? "开启辅助功能…" : "连接 Finder…")
-                let button = Button(label) {
+                let primaryAction = isSetup && accessibility
+                let button = Button {
                     act(hasRequested ? .systemSettings(kind) : .request(kind))
+                } label: {
+                    Text(label).foregroundStyle(primaryAction ? primaryButtonText : .primary)
                 }
                 .accessibilityLabel(hasRequested ? "前往系统设置管理\(title)" : label)
                 .accessibilityIdentifier("settings.\(kind.rawValue)")
-                if isSetup && accessibility {
+                if primaryAction {
                     button.buttonStyle(.borderedProminent)
-                        .tint(actionFill)
-                        .foregroundStyle(.white)
+                        .tint(Color(nsColor: FolderitPalette.accent))
                         .keyboardShortcut(.defaultAction)
                 } else {
                     button.buttonStyle(.bordered)
@@ -269,7 +267,7 @@ struct SettingsContent: View {
             }
         }
         .buttonStyle(.link)
-        .tint(ink)
+        .tint(Color(nsColor: FolderitPalette.accent))
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -285,7 +283,6 @@ struct SettingsContent: View {
                     Label("打开设置…", systemImage: "gearshape")
                 }
                 .buttonStyle(.borderless)
-                .tint(ink)
                 .keyboardShortcut(",", modifiers: .command)
                 .help("也可从菜单栏的 Folderit 返回设置")
                 .accessibilityIdentifier("settings.openSettings")
@@ -304,13 +301,14 @@ struct SettingsContent: View {
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("settings.close")
             if canTry {
-                Button("打开试用面板") { act(.tryPanel) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(actionFill)
-                    .foregroundStyle(.white)
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("settings.tryPanel")
-                    .help("可自由浏览，选中文件后只会结束试用。")
+                Button { act(.tryPanel) } label: {
+                    Text("打开试用面板").foregroundStyle(primaryButtonText)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(nsColor: FolderitPalette.accent))
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("settings.tryPanel")
+                .help("可自由浏览，选中文件后只会结束试用。")
             }
         }
         .controlSize(.large)
@@ -328,8 +326,10 @@ struct SettingsContent: View {
         RoundedRectangle(cornerRadius: 12)
             .fill(Color(nsColor: .controlBackgroundColor))
             .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 0.7)
+                if contrast == .increased {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                }
             }
     }
 }

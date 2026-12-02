@@ -1,0 +1,6 @@
+{
+  "fps": 30,
+  "frames": 480,
+  "stageStarts": [0, 120, 270],
+  "stillFrames": [90, 234, 387]
+}

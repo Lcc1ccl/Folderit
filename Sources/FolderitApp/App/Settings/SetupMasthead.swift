@@ -3,8 +3,10 @@ import SwiftUI
 
 struct FolderitMark: View {
     var body: some View {
-        if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") != nil {
-            Image(nsImage: NSApp.applicationIconImage)
+        if let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+            let image = Bundle.main.image(forResource: name)
+        {
+            Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
@@ -12,11 +14,8 @@ struct FolderitMark: View {
             Image(systemName: "folder.fill")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .foregroundStyle(.white)
+                .foregroundStyle(.secondary)
                 .padding(10)
-                .background(
-                    Color(red: 0.06, green: 0.25, blue: 0.26),
-                    in: RoundedRectangle(cornerRadius: 12))
         }
     }
 }
@@ -54,25 +53,15 @@ struct SetupMasthead: View {
         layout {
             introduction.frame(maxWidth: .infinity, alignment: .leading)
             SetupFlowDemo(playback: playback)
-                .frame(width: compact ? 286 : 344, height: compact ? 161 : 194)
+                .frame(minWidth: compact ? 0 : 376, maxWidth: compact ? .infinity : 376)
         }
-        .padding(20)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: Bool.self) {
             $0.size.width < 630
         } action: {
             compact = $0
         }
-        .foregroundStyle(.white)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(red: 0.055, green: 0.23, blue: 0.25),
-                    Color(red: 0.08, green: 0.33, blue: 0.32),
-                ],
-                startPoint: .bottomLeading, endPoint: .topTrailing),
-            in: RoundedRectangle(cornerRadius: 15)
-        )
     }
 
     private var introduction: some View {
@@ -84,7 +73,7 @@ struct SetupMasthead: View {
                 .font(.system(size: 13))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(Color(red: 0.86, green: 0.94, blue: 0.92))
+                .foregroundStyle(.secondary)
         }
         .contentTransition(.opacity)
     }

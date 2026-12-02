@@ -49,8 +49,9 @@ scripts/package.sh --universal --archive
 
 - [引导与动效](INTERACTION.md) 说明界面行为、减弱动态效果和演示素材的维护方式。
 - [PRD](PRD.md) 定义 Finder 自动定位、置顶目录与全局搜索的交互。
-- [MVP 范围](P0_NON_GOALS.md) 列出收藏、最近目录等后续功能。
+- [MVP 范围](P0_NON_GOALS.md) 说明目录钉住、系统最近位置与后续的 Finder 内搜索。
 - [验收清单](VERIFICATION_CHECKLIST.md) 列出各类面板和异常场景的检查项。
+- 在有图形会话的 Mac 上运行 `FOLDERIT_LIVE_OVERLAY=1 swift test --filter SearchOverlayTests` 可检验原生目录行的图钉与定位按钮。
 - [0.3.0 使用体验验收](verification/2026-12-02-product-experience.md) 记录首次运行、动效和宿主面板实测。
 - [2026 年 11 月真机记录](verification/2026-11-28-mvp.md) 记录当时测试的宿主、系统版本与结果。
 - [已知问题](KNOWN_ISSUES.md) 与[旧版技术设计](folderit_技术设计文档（codex交付版）.md) 保留实现沿革。

@@ -37,6 +37,46 @@ struct DialogSearchSessionTests {
         #expect(jumps == [source, source])
     }
 
+    @Test func pinPersistsAcrossSessionsWithoutNavigatingOrChangingTheQuery() async throws {
+        let name = "Folderit.PinTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = AppPreferences(defaults: defaults)
+        let file = other.appendingPathComponent("draft.pdf", isDirectory: false)
+        var navigations: [URL] = []
+        func makeSession() -> DialogSearchSession {
+            let session = DialogSearchSession(finderLookup: { [] }, search: { [other] _, _ in [other, file] },
+                navigate: { url, _ in navigations.append(url) }, pinned: preferences.pinnedDirectories,
+                recentLookup: { [source] in [source] })
+            session.onPinnedChanged = { preferences.pinnedDirectories = $0 }
+            return session
+        }
+        let first = makeSession()
+        var latest: SearchOverlayResults?
+        first.onUpdate = { results, _ in latest = results }
+        first.setDialog(panel(), liveWindows: [12])
+        first.expand()
+        try await waitFor("recent directories") { latest?.bottom == [source] }
+        first.changeQuery("bravo")
+        try await waitFor("search hits") { latest?.bottom == [other, file] }
+        first.togglePin(other)
+        first.togglePin(file)
+        #expect(latest?.pinned == [other])
+        #expect(latest?.bottom == [file])
+        #expect(latest?.query == "bravo")
+        #expect(first.expanded)
+        first.setDialog(nil, liveWindows: [])
+        let reopened = makeSession()
+        reopened.onUpdate = { results, _ in latest = results }
+        reopened.setDialog(panel("new"), liveWindows: [12])
+        reopened.expand()
+        try await waitFor("reopened pin and history") { latest?.pinned == [other] && latest?.bottom == [source] }
+        reopened.togglePin(other)
+        #expect(preferences.pinnedDirectories.isEmpty)
+        #expect(navigations.isEmpty)
+        reopened.setDialog(nil, liveWindows: [])
+    }
+
     @Test func manualSelectionWinsDuringFinderLookup() async throws {
         var jumps: [URL] = []
         var finishLookup: CheckedContinuation<Void, Never>?
@@ -65,7 +105,7 @@ struct DialogSearchSessionTests {
                 return value == "old" ? [] : [source, other]
             }, navigate: { _, _ in })
         var groups = [[URL]]()
-        session.onUpdate = { groups = [$0, $1]; _ = $2 }
+        session.onUpdate = { results, _ in groups = [results.finder, results.bottom] }
         session.setDialog(panel(), liveWindows: [12])
         session.expand()
         session.changeQuery("old")
@@ -96,7 +136,7 @@ struct DialogSearchSessionTests {
             return [other]
         }, navigate: { _, _ in })
         var published: [([URL], [URL], SearchOverlayStatus?)] = []
-        session.onUpdate = { published.append(($0, $1, $2)) }
+        session.onUpdate = { published.append(($0.finder, $0.bottom, $1)) }
         session.setDialog(panel(), liveWindows: [12])
         session.expand()
         session.changeQuery("alp")

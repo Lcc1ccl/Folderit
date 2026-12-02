@@ -10,6 +10,6 @@
 | 浮窗 | 显示和展开的短过渡仅标记搜索入口与结果之间的关系。动作完成后回到紧凑搜索框。 | [CleanShot X Quick Access Overlay](https://cleanshot.com/features#quick-access-overlay) |
 | 权限与错误 | 用状态文字和操作按钮说明结果；颜色和动效提供补充反馈。开启「减弱动态效果」后，可手动翻看三张分镜。 | [Apple Human Interface Guidelines · Motion](https://developer.apple.com/design/human-interface-guidelines/motion) |
 
-视频中的指针表示用户操作。两扇窗口之间的目录切换由 Folderit 完成。演示只播放一遍，实际切换目录和收起浮窗不等待动效播放完成。
+演示用真实 Finder 与系统面板的画面呈现完整操作。按键提示标出用户打开目录和选择搜索结果的动作。自动定位时可看到面板自行切换目录，片尾保留文件已选中的画面。演示播放一遍后可重播。
 
 [重新渲染演示](../tools/onboarding-film/README.md) · [产品交互约定](PRD.md)

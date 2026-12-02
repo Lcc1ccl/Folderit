@@ -18,4 +18,15 @@ struct AppPreferences {
         get { defaults.bool(forKey: "dismissedWelcome") }
         nonmutating set { defaults.set(newValue, forKey: "dismissedWelcome") }
     }
+
+    var pinnedDirectories: [URL] {
+        get {
+            (defaults.stringArray(forKey: "pinnedDirectories") ?? []).map {
+                URL(fileURLWithPath: $0, isDirectory: true)
+            }
+        }
+        nonmutating set {
+            defaults.set(newValue.map { $0.standardizedFileURL.path }, forKey: "pinnedDirectories")
+        }
+    }
 }

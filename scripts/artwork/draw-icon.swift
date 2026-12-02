@@ -40,12 +40,12 @@ let tile = CGPath(roundedRect: CGRect(x: 12, y: 11, width: 104, height: 104),
                   cornerWidth: 24, cornerHeight: 24, transform: nil)
 canvas.saveGState()
 canvas.setShadow(offset: CGSize(width: 0, height: -1.4), blur: 2.5,
-                 color: color(0x0A2529, alpha: 0.35))
+                 color: color(0x171928, alpha: 0.35))
 canvas.addPath(tile)
-canvas.setFillColor(color(0x103F43))
+canvas.setFillColor(color(0x303C81))
 canvas.fillPath()
 canvas.restoreGState()
-paint(tile, from: color(0x25706F), to: color(0x092F36),
+paint(tile, from: color(0x465BC4), to: color(0x20264B),
       start: CGPoint(x: 28, y: 12), end: CGPoint(x: 89, y: 115))
 
 // The raised back tab and folded front edge keep the folder legible at Finder's smallest size.
@@ -62,7 +62,7 @@ back.addQuadCurve(to: CGPoint(x: 85, y: 90), control: CGPoint(x: 95, y: 90))
 back.addLine(to: CGPoint(x: 41, y: 90))
 back.addQuadCurve(to: CGPoint(x: 32, y: 81), control: CGPoint(x: 32, y: 90))
 back.closeSubpath()
-paint(back, from: color(0xDAFBEE), to: color(0x4EA59D),
+paint(back, from: color(0xDFE4FF), to: color(0x7786D1),
       start: CGPoint(x: 37, y: 38), end: CGPoint(x: 78, y: 72))
 
 let front = CGMutablePath()
@@ -76,14 +76,14 @@ front.addQuadCurve(to: CGPoint(x: 84, y: 90), control: CGPoint(x: 91, y: 90))
 front.addLine(to: CGPoint(x: 41, y: 90))
 front.addQuadCurve(to: CGPoint(x: 33, y: 80), control: CGPoint(x: 31, y: 90))
 front.closeSubpath()
-paint(front, from: color(0xE7FFF0), to: color(0x80D6C4),
+paint(front, from: color(0xF0F2FF), to: color(0xA7B4FF),
       start: CGPoint(x: 55, y: 54), end: CGPoint(x: 71, y: 91))
 
 // One turn into a directory. Rounded joins match the fold at the leading edge.
 canvas.setLineCap(.round)
 canvas.setLineJoin(.round)
 canvas.setLineWidth(4.8)
-canvas.setStrokeColor(color(0x155651))
+canvas.setStrokeColor(color(0x35479B))
 canvas.move(to: CGPoint(x: 52, y: 65))
 canvas.addLine(to: CGPoint(x: 52, y: 70))
 canvas.addQuadCurve(to: CGPoint(x: 57, y: 75), control: CGPoint(x: 52, y: 75))

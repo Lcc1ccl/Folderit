@@ -8,6 +8,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     public var onExpand: (() -> Void)?
     public var onQueryChanged: ((String) -> Void)?
     public var onSelect: ((URL) -> Void)?
+    public var onTogglePin: ((URL) -> Void)?
     public var onCollapse: (() -> Void)?
     public var onRetry: (() -> Void)?
     public private(set) var isExpanded = false
@@ -18,7 +19,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     private let surface = SearchSurface()
     private let body = NSView()
     private let field = ClickSearchField()
-    private let searchGlyph = SearchGlyph()
+    private let searchGlyph = NSImageView()
     private let clearQuery = NSButton()
     private let table = ResultsTable()
     private let scroll = NSScrollView()
@@ -31,6 +32,8 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     private let barHeight: CGFloat = 44
     private var dialog: DialogContext?
     private var rows: [SearchRow] = []
+    private var displayedQuery = ""
+    private var pinnedPaths = Set<String>()
     private var status: SearchOverlayStatus?
     private var showsProgress = false
     private var returningKeyboardToHost = false
@@ -72,7 +75,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         }
         searchGlyph.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
         searchGlyph.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
-        searchGlyph.contentTintColor = SearchSurface.tint
+        searchGlyph.contentTintColor = .secondaryLabelColor
         searchGlyph.setAccessibilityHidden(true)
         surface.addSubview(searchGlyph)
         field.focusRingType = .none
@@ -92,7 +95,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         panel.onEscape = { [weak self] in self?.collapse() }
         panel.onKeyChanged = { [weak self] key in
             guard let self else { return }
-            surface.setEditing(key)
+            searchGlyph.contentTintColor = key ? FolderitPalette.accent : .secondaryLabelColor
             if !key, isExpanded, !returningKeyboardToHost { collapse() }
         }
         field.wantsLayer = true
@@ -178,18 +181,23 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         }
     }
 
-    public func update(finder: [URL], results: [URL], status: SearchOverlayStatus?) {
-        let updated = SearchRow.sections(finder: finder, results: results)
+    public func update(results: SearchOverlayResults, status: SearchOverlayStatus?) {
+        let updated = results.rows
+        let queryChanged = displayedQuery != results.query
+        displayedQuery = results.query
+        pinnedPaths = Set(results.pinned.map { $0.standardizedFileURL.path })
         var firstNewResult: Int?
-        if rows != updated {
-            let selected = url(at: table.selectedRow)
+        if rows != updated || queryChanged {
+            let selected = queryChanged ? nil : url(at: table.selectedRow)
             rows = updated
             table.reloadData()
             let preserved = selected.flatMap { rows.firstIndex(of: .item($0)) }
-            let next = preserved ?? rows.firstIndex { $0.url != nil }
+            let next = preserved ?? results.firstMatch.flatMap { rows.firstIndex(of: .item($0)) }
             if let next {
                 table.selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
                 if preserved == nil { firstNewResult = next }
+            } else {
+                table.deselectAll(nil)
             }
         }
         let statusChanged = self.status != status
@@ -214,6 +222,8 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         field.stringValue = ""
         status = nil
         rows = []
+        displayedQuery = ""
+        pinnedPaths = []
         table.reloadData()
     }
 
@@ -323,7 +333,7 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
         case .prompt, .noResults: symbol = "magnifyingglass"
         case .searching: symbol = "ellipsis"
         case .navigating: symbol = "arrow.turn.down.right"
-        case .finderUnavailable, .searchFailed, .navigationFailed: symbol = "exclamationmark.circle"
+        case .finderUnavailable, .searchFailed, .navigationFailed, .recentsUnavailable: symbol = "exclamationmark.circle"
         }
         noteIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         noteIcon.contentTintColor = .secondaryLabelColor
@@ -344,10 +354,9 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
     @objc private func accessibilityDisplayChanged() {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             for view in [body, field, note] { view.layer?.removeAnimation(forKey: SearchSurface.revealKey) }
-            surface.layer?.removeAnimation(forKey: "Folderit.focus")
         }
         surface.needsDisplay = true
-        table.needsDisplay = true
+        table.enumerateAvailableRowViews { row, _ in row.needsDisplay = true }
         layoutOverlay()
     }
 
@@ -408,7 +417,13 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
 
     public func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { url(at: row) != nil }
 
-    public func tableViewSelectionDidChange(_ notification: Notification) { updateFooter() }
+    public func tableViewSelectionDidChange(_ notification: Notification) {
+        table.enumerateAvailableRowViews { [self] row, index in
+            guard let url = url(at: index), let cell = row.view(atColumn: 0) as? SearchResultCell else { return }
+            cell.updateSelection(table.isRowSelected(index), for: url)
+        }
+        updateFooter()
+    }
 
     public func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         SearchResultRow()
@@ -420,11 +435,13 @@ public final class SearchOverlayController: NSObject, NSSearchFieldDelegate, NST
             return SearchSection(title: title)
         case let .item(url):
             let cell = SearchResultCell()
-            cell.configure(url)
+            cell.configure(url, pinned: pinnedPaths.contains(url.standardizedFileURL.path))
+            cell.updateSelection(tableView.isRowSelected(row), for: url)
             cell.onPress = { [weak self] in
                 guard let self, isExpanded, let index = rows.firstIndex(of: .item(url)) else { return }
                 select(row: index)
             }
+            cell.onTogglePin = { [weak self] in self?.onTogglePin?(url) }
             return cell
         }
     }
@@ -451,50 +468,19 @@ private final class ResultsTable: NSTableView {
     }
 }
 
-private final class SearchGlyph: NSImageView {
-    override func draw(_ dirtyRect: NSRect) {
-        SearchSurface.tint.withAlphaComponent(0.12).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
-        super.draw(dirtyRect)
-    }
-}
-
 private final class SearchSurface: NSView {
     static let revealKey = "Folderit.reveal"
-    static let tint = NSColor(name: "FolderitSearchTint") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.50, green: 0.84, blue: 0.77, alpha: 1)
-            : NSColor(srgbRed: 0.086, green: 0.447, blue: 0.424, alpha: 1)
-    }
 
     override func updateLayer() {
         super.updateLayer()
         layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        layer?.borderWidth = editing || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1 : 0.5
-        layer?.borderColor = (editing ? Self.tint : NSColor.separatorColor).cgColor
+        layer?.borderWidth = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1 : 0
+        layer?.borderColor = NSColor.separatorColor.cgColor
     }
     override var wantsUpdateLayer: Bool { true }
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         needsDisplay = true
-    }
-
-    private var editing = false
-    func setEditing(_ value: Bool) {
-        guard editing != value else { return }
-        let previous = layer?.presentation()?.borderColor ?? layer?.borderColor
-        editing = value
-        needsDisplay = true
-        displayIfNeeded()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            layer?.removeAnimation(forKey: "Folderit.focus")
-            return
-        }
-        let fade = CABasicAnimation(keyPath: "borderColor")
-        fade.fromValue = previous
-        fade.toValue = layer?.borderColor
-        fade.duration = 0.12
-        layer?.add(fade, forKey: "Folderit.focus")
     }
 
     // Only the presentation fades. The field and hit targets reach their final
@@ -562,12 +548,16 @@ private final class ShortcutFooter: NSView {
 
 private final class SearchResultRow: NSTableRowView {
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
     override func drawSelection(in dirtyRect: NSRect) {
         let selection = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 7, yRadius: 7)
-        SearchSurface.tint.withAlphaComponent(0.14).setFill()
+        FolderitPalette.accent.withAlphaComponent(0.14).setFill()
         selection.fill()
         if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast {
-            SearchSurface.tint.setStroke()
+            FolderitPalette.accent.setStroke()
             selection.stroke()
         }
     }
@@ -619,7 +609,9 @@ private final class SearchPanel: NSPanel {
 
 private final class SearchResultCell: NSTableCellView {
     var onPress: (() -> Void)?
+    var onTogglePin: (() -> Void)?
     private let choose = NSButton(title: "", target: nil, action: nil)
+    private let pin = NSButton()
     private let icon = NSImageView()
     private let name = NSTextField(labelWithString: "")
     private let path = NSTextField(labelWithString: "")
@@ -642,30 +634,54 @@ private final class SearchResultCell: NSTableCellView {
         choose.target = self
         choose.action = #selector(chooseResult)
         addSubview(choose)
-        setAccessibilityChildren(NSAccessibility.unignoredChildren(from: [choose]))
+        pin.isBordered = false
+        pin.imagePosition = .imageOnly
+        pin.refusesFirstResponder = true
+        pin.target = self
+        pin.action = #selector(togglePin)
+        pin.setAccessibilityIdentifier("Folderit.PinDirectory")
+        addSubview(pin)
     }
 
     required init?(coder: NSCoder) { nil }
 
     @objc private func chooseResult() { onPress?() }
+    @objc private func togglePin() { onTogglePin?() }
 
-    func configure(_ url: URL) {
+    func configure(_ url: URL, pinned: Bool) {
         name.stringValue = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
         path.stringValue = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
         icon.image = NSImage(systemSymbolName: url.hasDirectoryPath ? "folder.fill" : "doc.text", accessibilityDescription: nil)
-        icon.contentTintColor = url.hasDirectoryPath ? SearchSurface.tint : .secondaryLabelColor
         toolTip = url.path
         choose.toolTip = url.path
         choose.setAccessibilityLabel(name.stringValue)
         choose.setAccessibilityHelp(url.path)
+        pin.isHidden = !url.hasDirectoryPath
+        if url.hasDirectoryPath {
+            let action = pinned ? "取消钉住" : "钉住"
+            pin.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: nil)
+            pin.contentTintColor = pinned ? FolderitPalette.accent : .secondaryLabelColor
+            pin.toolTip = action
+            pin.setAccessibilityLabel("\(action)「\(name.stringValue)」")
+            pin.setAccessibilityHelp(url.path)
+        }
+        setAccessibilityChildren(NSAccessibility.unignoredChildren(from: pin.isHidden ? [choose] : [choose, pin]))
         setAccessibilityLabel("\(name.stringValue)，\(url.path)")
+    }
+
+    func updateSelection(_ selected: Bool, for url: URL) {
+        icon.contentTintColor = selected && url.hasDirectoryPath ? FolderitPalette.accent : .secondaryLabelColor
+        choose.setAccessibilitySelected(selected)
+        setAccessibilitySelected(selected)
     }
 
     override func layout() {
         super.layout()
-        choose.frame = bounds
+        pin.frame = CGRect(x: bounds.maxX - 34, y: bounds.midY - 14, width: 28, height: 28)
+        let titleWidth = pin.isHidden ? bounds.width : pin.frame.minX
+        choose.frame = CGRect(x: 0, y: 0, width: titleWidth, height: bounds.height)
         icon.frame = CGRect(x: 10, y: (bounds.height - 19) / 2, width: 19, height: 19)
-        name.frame = CGRect(x: 38, y: bounds.midY, width: max(0, bounds.width - 48), height: 17)
-        path.frame = CGRect(x: 38, y: bounds.midY - 16, width: max(0, bounds.width - 48), height: 15)
+        name.frame = CGRect(x: 38, y: bounds.midY, width: max(0, titleWidth - 48), height: 17)
+        path.frame = CGRect(x: 38, y: bounds.midY - 16, width: max(0, titleWidth - 48), height: 15)
     }
 }
