@@ -356,7 +356,11 @@ struct SearchOverlayTests {
         #expect(!overlay.isExpanded)
         #expect(overlay.surfaceCornerRadiusForTesting == 22)
 
-        let expectedGlassAt85 = !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let expectedGlassAt85 = if #available(macOS 26.0, *) {
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        } else {
+            false
+        }
         #expect(overlay.isShortcutHintVisibleForTesting)
         overlay.applyStylePreferences(glassTransparency: 0.0, horizontalPlacement: .centered, showsShortcutHint: false)
         #expect(!overlay.usesGlassForTesting)
@@ -367,6 +371,11 @@ struct SearchOverlayTests {
         #expect(overlay.usesGlassForTesting == expectedGlassAt85)
         #expect(abs(overlay.glassTransparencyForTesting - 0.85) < 0.001)
         #expect(overlay.isShortcutHintVisibleForTesting)
+
+        if #available(macOS 27.0, *) {
+            let glass = try #require(descendants(content).compactMap { $0 as? NSGlassEffectView }.first)
+            #expect(glass.value(forKey: "effectIsInteractive") as? Bool == true)
+        }
     }
 
     @Test("Centered horizontal placement centers under wide dialogs and clamps to screen bounds")

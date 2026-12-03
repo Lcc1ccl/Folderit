@@ -920,8 +920,9 @@ private final class SearchSurface: NSView {
             let glass = NSGlassEffectView()
             glass.style = .regular
             glass.cornerRadius = currentCornerRadius
-            if #available(macOS 27.0, *) {
-                glass.effectIsInteractive = true
+            // Xcode 26 can build this view; the interactive setter is available at runtime on macOS 27.
+            if #available(macOS 27.0, *), glass.responds(to: NSSelectorFromString("setEffectIsInteractive:")) {
+                glass.setValue(true, forKey: "effectIsInteractive")
             }
             addSubview(glass)
             self.glassEffectView = glass

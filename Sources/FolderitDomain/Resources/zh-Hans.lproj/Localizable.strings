@@ -219,3 +219,9 @@
 "update.cleanup" = "%1$@ 清理临时更新文件失败。%2$@";
 "update.installFailed" = "未能安装更新。请重新检查更新。";
 "update.readFailure" = "无法读取上次更新结果。%1$@";
+"settings.tab.navigation" = "定位与搜索";
+"settings.tab.permissions" = "权限";
+"settings.group.dialog" = "文件对话框";
+"settings.group.finder" = "Finder";
+"settings.group.overlay" = "搜索浮窗";
+"settings.openPermissions" = "前往授权";

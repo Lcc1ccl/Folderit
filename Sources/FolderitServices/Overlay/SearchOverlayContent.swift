@@ -97,8 +97,10 @@ public struct SearchOverlayResults: Equatable {
     }
 }
 
-public enum SearchOverlayPosition: String, Sendable {
+public enum SearchOverlayPosition: String, CaseIterable, Identifiable, Sendable {
     case vertical, horizontal
+
+    public var id: Self { self }
 }
 
 public enum OverlayHorizontalPlacement: String, CaseIterable, Identifiable, Sendable {

@@ -14,12 +14,16 @@ jobs:
   check:
     runs-on: macos-15
     timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
       - name: Run Swift tests
         run: |
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
           swift --version
           swift test
       - name: Build and verify the universal app and archive
