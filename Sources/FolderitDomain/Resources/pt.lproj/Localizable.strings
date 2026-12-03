@@ -217,3 +217,9 @@
 "update.cleanup" = "%1$@ Não foi possível limpar os arquivos temporários. %2$@";
 "update.installFailed" = "Não foi possível instalar a atualização. Busque atualizações novamente.";
 "update.readFailure" = "Não foi possível ler o resultado da última atualização. %1$@";
+"settings.tab.navigation" = "Navegação";
+"settings.tab.permissions" = "Permissões";
+"settings.group.dialog" = "Caixas de diálogo";
+"settings.group.finder" = "Finder";
+"settings.group.overlay" = "Janela flutuante";
+"settings.openPermissions" = "Verificar permissões";

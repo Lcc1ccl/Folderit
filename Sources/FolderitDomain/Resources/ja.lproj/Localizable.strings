@@ -217,3 +217,9 @@
 "update.cleanup" = "%1$@ 一時更新ファイルを削除できません。%2$@";
 "update.installFailed" = "更新をインストールできませんでした。もう一度確認してください。";
 "update.readFailure" = "前回の更新結果を読み込めません。%1$@";
+"settings.tab.navigation" = "ナビゲーション";
+"settings.tab.permissions" = "アクセス権";
+"settings.group.dialog" = "ファイルダイアログ";
+"settings.group.finder" = "Finder";
+"settings.group.overlay" = "検索フローティング";
+"settings.openPermissions" = "アクセス権を確認";

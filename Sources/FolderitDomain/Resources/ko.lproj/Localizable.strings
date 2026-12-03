@@ -217,3 +217,9 @@
 "update.cleanup" = "%1$@ 임시 업데이트 파일을 정리할 수 없습니다. %2$@";
 "update.installFailed" = "업데이트를 설치하지 못했습니다. 다시 확인하세요.";
 "update.readFailure" = "마지막 업데이트 결과를 읽을 수 없습니다. %1$@";
+"settings.tab.navigation" = "탐색 및 검색";
+"settings.tab.permissions" = "권한";
+"settings.group.dialog" = "파일 대화상자";
+"settings.group.finder" = "Finder";
+"settings.group.overlay" = "검색 오버레이";
+"settings.openPermissions" = "권한 확인";

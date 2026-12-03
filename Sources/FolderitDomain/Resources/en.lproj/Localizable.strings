@@ -217,3 +217,9 @@
 "update.cleanup" = "%1$@ Couldn’t clean up temporary update files. %2$@";
 "update.installFailed" = "Couldn’t install the update. Check for updates again.";
 "update.readFailure" = "Couldn’t read the last update result. %1$@";
+"settings.tab.navigation" = "Navigation";
+"settings.tab.permissions" = "Permissions";
+"settings.group.dialog" = "File Dialogs";
+"settings.group.finder" = "Finder";
+"settings.group.overlay" = "Search Overlay";
+"settings.openPermissions" = "Review Permissions";

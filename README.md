@@ -39,7 +39,7 @@ CI 试用包使用 ad hoc 签名，未经过 Apple 公证。若 macOS 阻止打�
 
 ### 从源码构建
 
-需要带 Swift 6 的 Xcode 工具链。演示素材已预渲染，构建应用无需 Node.js。
+需要 Xcode 26 或更新版本。演示素材已预渲染，构建应用无需 Node.js。
 
 ```sh
 git clone https://github.com/Lcc1ccl/Folderit.git

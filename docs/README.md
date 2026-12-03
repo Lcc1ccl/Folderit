@@ -45,6 +45,8 @@ scripts/package.sh --universal --archive
 
 ### 更新本机安装
 
+合并工作树后，先运行相关检查，再执行以下命令打包、更新并启动本机版本。核对安装版本、签名和运行状态后交用户验收。
+
 ```sh
 scripts/package.sh --universal --update-local
 ```
