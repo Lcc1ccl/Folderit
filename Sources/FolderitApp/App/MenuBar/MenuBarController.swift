@@ -3,23 +3,40 @@ import FolderitDomain
 import FolderitServices
 import SwiftUI
 
+enum MenuBarStatus: String, CaseIterable {
+    case searchOnly
+    case followingFinder
+    case waitingForPermissions
+
+    init(permission: PermissionState?, automaticNavigation: Bool) {
+        switch (permission, automaticNavigation) {
+        case (.allGranted, true): self = .followingFinder
+        case (.allGranted, false), (.automationMissing, _): self = .searchOnly
+        case (.accessibilityMissing, _), (.bothMissing, _), (nil, _): self = .waitingForPermissions
+        }
+    }
+
+    func title(in language: FolderitLanguage) -> String { language.text("menu.\(rawValue)") }
+
+    var color: NSColor {
+        switch self {
+        case .searchOnly: .systemYellow
+        case .followingFinder: .systemGreen
+        case .waitingForPermissions: .systemRed
+        }
+    }
+}
+
 @MainActor
 final class MenuBarController: NSObject {
     private let presentation: MenuBarStatusItemPresentation
     private var item: NSStatusItem?
     private var language = FolderitLanguage.current
-    private var status = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let automaticNavigationItem = NSMenuItem(title: "自动定位到 Finder", action: nil, keyEquivalent: "")
-    private let pinnedSectionHeader = NSMenuItem.sectionHeader(title: "已钉住")
-    private let pinnedLeadingSeparator = NSMenuItem.separator()
-    private let actionsSeparator = NSMenuItem.separator()
-    private var pinnedMenuItems: [NSMenuItem] = []
-    private var displayedPinnedPaths: [String] = []
-    private weak var statusMenu: NSMenu?
+    private var status: MenuBarStatus = .waitingForPermissions
+    private let statusRow = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     var onOpenSettings: (() -> Void)?
+    var onOpenPermissions: (() -> Void)?
     var onOpenGuide: (() -> Void)?
-    var onToggleAutomaticNavigation: (() -> Void)?
-    var onOpenPinnedDirectory: ((URL) -> Void)?
 
     init(statusItemPresentation: MenuBarStatusItemPresentation = .default) {
         presentation = statusItemPresentation
@@ -53,26 +70,15 @@ final class MenuBarController: NSObject {
     private func rebuildMenus() {
         guard let item else { return }
         item.menu?.removeAllItems()
-        pinnedMenuItems.removeAll()
-        displayedPinnedPaths.removeAll()
-        automaticNavigationItem.title = language.text("settings.autoNavigate")
-        pinnedSectionHeader.title = language.text("search.section.pinned")
         let settings = language.text("menu.settings")
         let quit = language.text("menu.quit")
         let editTitle = language.text("menu.edit")
         let menu = NSMenu(title: "Folderit")
-        menu.addItem(.sectionHeader(title: "Folderit"))
-        status = NSMenuItem(title: language.text("menu.checking"), action: nil, keyEquivalent: "")
-        menu.addItem(status)
-        automaticNavigationItem.target = self
-        automaticNavigationItem.action = #selector(toggleAutomaticNavigation)
-        automaticNavigationItem.image = NSImage(systemSymbolName: "location", accessibilityDescription: nil)
-        menu.addItem(automaticNavigationItem)
-        pinnedLeadingSeparator.isHidden = true
-        pinnedSectionHeader.isHidden = true
-        menu.addItem(pinnedLeadingSeparator)
-        menu.addItem(pinnedSectionHeader)
-        menu.addItem(actionsSeparator)
+        statusRow.target = self
+        statusRow.action = #selector(showPermissions)
+        renderStatus()
+        menu.addItem(statusRow)
+        menu.addItem(.separator())
         add(settings, symbol: "gearshape", action: #selector(showSettings), key: ",", to: menu)
         add(language.text("menu.guide"), symbol: "book", action: #selector(showGuide), to: menu)
         menu.addItem(.separator())
@@ -80,7 +86,6 @@ final class MenuBarController: NSObject {
             quit, symbol: "rectangle.portrait.and.arrow.right", action: #selector(NSApplication.terminate(_:)),
             key: "q", target: NSApp, to: menu
         )
-        statusMenu = menu
         item.menu = menu
 
         // A status menu is not the responder chain menu for a key settings window.
@@ -106,58 +111,22 @@ final class MenuBarController: NSObject {
 
     func setIconVisible(_ visible: Bool) { item?.isVisible = visible }
 
-    func update(permission: PermissionState?, automaticNavigation: Bool, pinnedDirectories: [URL] = []) {
-        automaticNavigationItem.state = automaticNavigation ? .on : .off
-        updatePinnedMenuItems(pinnedDirectories)
-
-        let (title, symbol) =
-            switch (permission, automaticNavigation) {
-            case (.allGranted, true): (language.text("menu.followingFinder"), "circle.fill")
-            case (.allGranted, false), (.automationMissing, false): (language.text("menu.searchOnly"), "magnifyingglass")
-            case (.automationMissing, true): (language.text("menu.searchWithoutFinder"), "magnifyingglass")
-            case (.bothMissing, _), (.accessibilityMissing, _): (language.text("menu.accessibilityRequired"), "exclamationmark.circle")
-            case (nil, _): (language.text("menu.checking"), "clock")
-            }
-        guard status.title != title else { return }
-        status.title = title
-        let followsFinder = permission == .allGranted && automaticNavigation
-        let view = NSHostingView(rootView: MenuBarStatus(title: title, symbol: symbol, followsFinder: followsFinder))
-        view.frame.size = view.fittingSize
-        status.view = view
-        item?.button?.toolTip = "Folderit · \(title)"
+    func update(permission: PermissionState?, automaticNavigation: Bool) {
+        let next = MenuBarStatus(permission: permission, automaticNavigation: automaticNavigation)
+        guard status != next else { return }
+        status = next
+        renderStatus()
     }
 
-    private func updatePinnedMenuItems(_ pinnedDirectories: [URL]) {
-        guard let statusMenu else { return }
-        let limited = Array(pinnedDirectories.prefix(5))
-        let paths = limited.map { $0.standardizedFileURL.path }
-        guard paths != displayedPinnedPaths else { return }
-        displayedPinnedPaths = paths
-
-        for oldItem in pinnedMenuItems {
-            statusMenu.removeItem(oldItem)
-        }
-        pinnedMenuItems.removeAll()
-
-        let hasPins = !limited.isEmpty
-        pinnedLeadingSeparator.isHidden = !hasPins
-        pinnedSectionHeader.isHidden = !hasPins
-
-        let insertBaseIndex = statusMenu.index(of: actionsSeparator)
-        guard insertBaseIndex >= 0 else { return }
-
-        for (offset, url) in limited.enumerated() {
-            let name = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
-            let menuItem = NSMenuItem(title: name, action: #selector(openPinnedDirectory(_:)), keyEquivalent: "")
-            menuItem.target = self
-            menuItem.representedObject = url
-            menuItem.toolTip = url.path
-            let folderImage = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil)
-            folderImage?.isTemplate = true
-            menuItem.image = folderImage
-            statusMenu.insertItem(menuItem, at: insertBaseIndex + offset)
-            pinnedMenuItems.append(menuItem)
-        }
+    private func renderStatus() {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
+            .applying(.init(paletteColors: [status.color]))
+        let dot = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration)
+        dot?.isTemplate = false
+        statusRow.title = status.title(in: language)
+        statusRow.image = dot
+        item?.button?.toolTip = "Folderit · \(statusRow.title)"
     }
 
     private func add(
@@ -170,36 +139,8 @@ final class MenuBarController: NSObject {
     }
 
     @objc private func showSettings() { onOpenSettings?() }
+    @objc private func showPermissions() { onOpenPermissions?() }
     @objc private func showGuide() { onOpenGuide?() }
-    @objc private func toggleAutomaticNavigation() { onToggleAutomaticNavigation?() }
-
-    @objc private func openPinnedDirectory(_ sender: NSMenuItem) {
-        guard let url = sender.representedObject as? URL else { return }
-        onOpenPinnedDirectory?(url)
-    }
-}
-
-private struct MenuBarStatus: View {
-    let title: String
-    let symbol: String
-    let followsFinder: Bool
-
-    var body: some View {
-        Group {
-            if followsFinder {
-                StatusBadge(title: title, symbol: symbol)
-            } else {
-                Label(title, systemImage: symbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 26)
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-    }
 }
 
 struct StatusBadge: View {

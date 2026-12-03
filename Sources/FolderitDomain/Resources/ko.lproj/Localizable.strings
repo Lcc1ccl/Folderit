@@ -1,4 +1,3 @@
-"menu.checking" = "권한 확인 중…";
 "menu.settings" = "설정…";
 "menu.guide" = "사용 설명서…";
 "menu.quit" = "Folderit 종료";
@@ -9,10 +8,9 @@
 "menu.copy" = "복사하기";
 "menu.paste" = "붙여넣기";
 "menu.selectAll" = "전체 선택";
-"menu.followingFinder" = "Finder 따라가기 켜짐";
-"menu.searchOnly" = "검색만 사용";
-"menu.searchWithoutFinder" = "검색 가능 · Finder 접근 권한 필요";
-"menu.accessibilityRequired" = "손쉬운 사용 권한 필요";
+"menu.followingFinder" = "Finder 자동 따라가기 켜짐";
+"menu.searchOnly" = "검색 창만 활성화";
+"menu.waitingForPermissions" = "시스템 권한 대기 중";
 
 "window.guide" = "Folderit 사용 설명서";
 "window.settings" = "Folderit 설정";

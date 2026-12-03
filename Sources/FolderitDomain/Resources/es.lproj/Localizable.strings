@@ -1,4 +1,3 @@
-"menu.checking" = "Comprobando permisos…";
 "menu.settings" = "Ajustes…";
 "menu.guide" = "Guía de uso…";
 "menu.quit" = "Salir de Folderit";
@@ -9,10 +8,9 @@
 "menu.copy" = "Copiar";
 "menu.paste" = "Pegar";
 "menu.selectAll" = "Seleccionar todo";
-"menu.followingFinder" = "Siguiendo la carpeta del Finder";
-"menu.searchOnly" = "Solo búsqueda";
-"menu.searchWithoutFinder" = "Búsqueda disponible · Falta acceso al Finder";
-"menu.accessibilityRequired" = "Se requiere acceso de accesibilidad";
+"menu.followingFinder" = "Siguiendo al Finder automáticamente";
+"menu.searchOnly" = "Solo ventana de búsqueda";
+"menu.waitingForPermissions" = "Esperando permisos del sistema";
 
 "window.guide" = "Guía de uso de Folderit";
 "window.settings" = "Ajustes de Folderit";

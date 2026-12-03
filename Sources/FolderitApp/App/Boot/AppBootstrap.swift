@@ -67,17 +67,8 @@ final class AppBootstrap {
         configureSettings()
         updateLanguage()
         menu.onOpenSettings = { [weak self] in self?.openSettings() }
+        menu.onOpenPermissions = { [weak self] in self?.openSettings(section: .permissions) }
         menu.onOpenGuide = { [weak self] in self?.settings.showOnboarding() }
-        menu.onToggleAutomaticNavigation = { [weak self] in
-            guard let self else { return }
-            let enabled = !preferences.automaticallyNavigate
-            preferences.automaticallyNavigate = enabled
-            session.setAutomaticNavigationEnabled(enabled)
-            updatePreferencesPresentation()
-        }
-        menu.onOpenPinnedDirectory = { url in
-            NSWorkspace.shared.open(url)
-        }
         NSApp.appearance = preferences.appearance.appKitAppearance
         menu.installMenu(showsIcon: preferences.showsMenuBarIcon)
         updatePreferencesPresentation()
@@ -88,11 +79,7 @@ final class AppBootstrap {
         overlay.onQueryChanged = { [weak self] in self?.session.changeQuery($0) }
         overlay.onSelect = { [weak self] in self?.session.select($0) }
         overlay.onTogglePin = { [weak self] in self?.session.togglePin($0) }
-        session.onPinnedChanged = { [weak self] pinned in
-            guard let self else { return }
-            preferences.pinnedDirectories = pinned
-            updateMenuStatus()
-        }
+        session.onPinnedChanged = { [weak self] pinned in self?.preferences.pinnedDirectories = pinned }
         overlay.onRetry = { [weak self] in self?.session.retrySearch() }
         session.onUpdate = { [weak self] results, status in
             self?.overlay.update(results: results, status: status)
@@ -187,8 +174,7 @@ final class AppBootstrap {
     private func updateMenuStatus() {
         menu.update(
             permission: permissions?.state,
-            automaticNavigation: preferences.automaticallyNavigate,
-            pinnedDirectories: preferences.pinnedDirectories
+            automaticNavigation: preferences.automaticallyNavigate
         )
     }
 
@@ -270,10 +256,14 @@ final class AppBootstrap {
         }
     }
 
-    func openSettings() {
+    func openSettings(section: SettingsSection? = nil) {
         // An explicit visit to Settings also dismisses the first-launch guide.
         preferences.dismissedWelcome = true
-        settings.showSettings()
+        if let section {
+            settings.showSettings(section: section)
+        } else {
+            settings.showSettings()
+        }
     }
 
     func refreshWhenActive() {

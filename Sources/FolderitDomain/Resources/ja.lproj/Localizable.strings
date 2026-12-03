@@ -1,4 +1,3 @@
-"menu.checking" = "アクセス権を確認中…";
 "menu.settings" = "設定…";
 "menu.guide" = "使い方ガイド…";
 "menu.quit" = "Folderitを終了";
@@ -9,10 +8,9 @@
 "menu.copy" = "コピー";
 "menu.paste" = "ペースト";
 "menu.selectAll" = "すべてを選択";
-"menu.followingFinder" = "Finderのフォルダに追従中";
-"menu.searchOnly" = "検索のみ";
-"menu.searchWithoutFinder" = "検索可能・Finderへのアクセス許可が必要";
-"menu.accessibilityRequired" = "アクセシビリティの許可が必要です";
+"menu.followingFinder" = "Finderに自動で追従中";
+"menu.searchOnly" = "検索ウインドウのみ";
+"menu.waitingForPermissions" = "システムの許可待ち";
 
 "window.guide" = "Folderitの使い方";
 "window.settings" = "Folderitの設定";
