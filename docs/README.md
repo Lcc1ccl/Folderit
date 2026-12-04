@@ -10,7 +10,7 @@ scripts/package.sh
 open dist/Folderit.app
 ```
 
-主程序默认常驻菜单栏。点菜单栏图标可查看跟随状态、打开设置或退出。在设置的「关于 Folderit」可重看使用指南。权限状态在引导或设置打开时自动更新，回到 Folderit 时也会立即检查。隐藏菜单栏图标后，从 Finder 或 Spotlight 打开 Folderit 可回到设置。
+主程序默认常驻菜单栏。点菜单栏图标可查看跟随状态、打开设置或退出。在「设置 → 关于」可重看使用指南。权限状态在引导或设置打开时自动更新，回到 Folderit 时也会立即检查。隐藏菜单栏图标后，从 Finder 或 Spotlight 打开 Folderit 可回到设置。
 
 | 遇到的情况 | 操作 |
 |---|---|
@@ -41,7 +41,9 @@ scripts/package.sh --universal --archive
 
 ### GitHub Actions 构建
 
-[macOS Build](https://github.com/Lcc1ccl/Folderit/actions/workflows/macos.yml) 在 `main` 更新、指向 `main` 的 PR 和手动运行时执行 Swift 测试并构建 Universal ZIP。`main` 的成功运行会上传 ZIP 到 **Artifacts**，保留 30 天。包使用 ad hoc 签名，构建日志包含 SHA-256。
+[macOS Build](https://github.com/Lcc1ccl/Folderit/actions/workflows/macos.yml) 在 `main` 更新、指向 `main` 的 PR 和手动运行时执行 Swift 测试并构建 Universal ZIP。`main` 的成功运行会上传 ZIP 到 **Artifacts**，保留 30 天。
+
+推送形如 `v1.0.0` 的 tag 后，工作流会在 GitHub 托管的 macOS 运行器重新测试和打包，校验 tag 与应用版本一致，再将同一份通用 ZIP 发布到 GitHub Releases。发新版本时，在 [ManagedAppBundleDescriptor.swift](../Sources/FolderitServices/AppRuntime/ManagedAppBundleDescriptor.swift) 修改版本号并递增构建号，推送代码后为该提交创建并推送对应的 tag。当前自动发布的 ZIP 使用 ad hoc 签名，未经 Apple 公证，安装后需手动更新。
 
 ### 更新本机安装
 
@@ -59,12 +61,12 @@ scripts/package.sh --universal --update-local
 
 从 ad hoc 签名首次切换到 Apple Development 后，macOS 可能要求重新授予已有权限。之后的更新用兼容的签名要求，让系统识别同一个应用并沿用授权。[Apple 签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
 
-### 公开分发
+### Developer ID 签名与公证
 
-GitHub 公版从 [Folderit Releases](https://github.com/Lcc1ccl/Folderit/releases) 检查更新。本机配置好 Developer ID Application 和公证钥匙串配置后，运行如下命令，构建号需要高于上次发布。
+应用内更新需要使用 Developer ID 签名的公证包与 `release.json`。准备切换到该分发方式时，先更新 tag 发布工作流，使 GitHub Releases 不再自动发布 ad hoc 包。本机配置好 Developer ID Application 和公证钥匙串配置后，可以用以下命令准备产物。构建号需要高于上次发布。
 
 ```sh
-FOLDERIT_BUILD_NUMBER=6 FOLDERIT_NOTARY_PROFILE=folderit scripts/package.sh --universal --github-release
+FOLDERIT_BUILD_NUMBER=5 FOLDERIT_NOTARY_PROFILE=folderit scripts/package.sh --universal --github-release
 ```
 
 存在多个 Developer ID 签名身份时，用 `SIGN_IDENTITY` 指定本产品已使用的身份。脚本签名、公证、装订票据，并用最终 ZIP 的 SHA-256 生成 `release.json`。将 ZIP 和 `release.json` 同时加入 GitHub 上的正式 Release，供 App 通过最新版地址读取。[GitHub Releases 下载链接](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) · [Apple 公证流程](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
