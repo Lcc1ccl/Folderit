@@ -8,15 +8,15 @@
 <p align="center">macOS 14 或更新版本 · Apple 芯片与 Intel Mac</p>
 
 <p align="center">
-  <a href="https://github.com/Lcc1ccl/Folderit/releases/latest"><strong>下载 Folderit</strong></a> ·
+  <a href="#安装">安装</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="https://github.com/Lcc1ccl/Folderit/issues">反馈问题</a>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="scripts/resources/Guide/completed.png">
-    <img src="docs/images/folderit-demo.gif" width="720" alt="在 Finder 打开项目文件夹，系统打开面板自动切换到该目录，随后用 Folderit 搜索并选中文件">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/folderit-demo-still.png">
+    <img src="docs/images/folderit-demo.gif" width="640" alt="Folderit 的搜索框在 macOS 打开面板上方展开，找到示例文件 Folderit Demo Cover.png">
   </picture>
 </p>
 
@@ -31,7 +31,7 @@
 
 ## 安装
 
-从发布页下载 `Folderit-<版本>-macOS-universal.zip`。解压后，将 **Folderit.app** 移到「应用程序」再打开。[下载最新版本](https://github.com/Lcc1ccl/Folderit/releases/latest)
+安装包发布后，可从 [GitHub Releases](https://github.com/Lcc1ccl/Folderit/releases) 下载 `Folderit-<版本>-macOS-universal.zip`。解压后，将 **Folderit.app** 移到「应用程序」再打开。没有可下载的版本时，可按下文从源码构建。
 
 下载包使用 ad hoc 签名，未经 Apple 公证。若 macOS 提示无法验证开发者，确认下载来源后，可在「系统设置 → 隐私与安全性」选择「仍要打开」。更新时先退出 Folderit，再下载并替换旧版。macOS 可能要求重新授权。[Apple 的打开说明](https://support.apple.com/zh-cn/102445)
 
@@ -54,12 +54,9 @@ open -R dist/Folderit.app
 2. 点击**连接 Finder**，允许 Folderit 读取当前打开的文件夹。也可以稍后连接，先用面板搜索。
 3. 在 Finder 中打开一个文件夹，再点击引导里的**打开试用面板**。也可切到文本编辑，按 <kbd>⌘</kbd><kbd>O</kbd> 打开系统面板。
 
-点面板旁的搜索框，或快速按两次 <kbd>⌥</kbd> 展开。输入名称后按 <kbd>↑</kbd> / <kbd>↓</kbd> 选择，按 <kbd>↩</kbd> 定位，按 <kbd>Esc</kbd> 收起。悬停文件夹行即可点击图钉。最后仍在原面板确认打开或保存。
+<img src="docs/images/onboarding.png" width="720" alt="Folderit 实际欢迎窗口。左侧是应用简介，右侧可切换打开面板定位和 Finder 文件夹内搜索演示。">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png">
-  <img src="docs/images/search-light.png" width="352" alt="搜索结果按已钉住、Finder 窗口和 Spotlight 匹配分组">
-</picture>
+点面板旁的搜索框，或快速按两次 <kbd>⌥</kbd> 展开。输入名称后按 <kbd>↑</kbd> / <kbd>↓</kbd> 选择，按 <kbd>↩</kbd> 定位，按 <kbd>Esc</kbd> 收起。悬停文件夹行即可点击图钉。最后仍在原面板确认打开或保存。
 
 ### 在 Finder 中搜索
 
