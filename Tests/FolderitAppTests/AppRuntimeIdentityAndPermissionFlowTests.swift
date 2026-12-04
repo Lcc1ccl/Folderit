@@ -1,3 +1,4 @@
+import Carbon
 import Foundation
 import Testing
 
@@ -46,6 +47,21 @@ struct AppRuntimeIdentityAndPermissionFlowTests {
         ))
     }
     #endif
+
+    @Test("Manual, login, and installer launches have distinct window behavior")
+    @MainActor func startupIntent() {
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        let arguments = ["FolderitApp"]
+        #expect(!AppDelegate.isBackgroundLaunch(event: event, arguments: arguments))
+        #expect(AppDelegate.isBackgroundLaunch(event: event, arguments: arguments + ["--background"]))
+
+        event.setParam(NSAppleEventDescriptor(boolean: true), forKeyword: AEKeyword(keyAELaunchedAsLogInItem))
+        #expect(AppDelegate.isBackgroundLaunch(event: event, arguments: arguments))
+    }
 
     @Test("Existing and new general preferences survive relaunch")
     func preferencesSurviveRelaunch() throws {

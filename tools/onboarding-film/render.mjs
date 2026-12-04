@@ -7,9 +7,17 @@ const dir = fileURLToPath(new URL("./", import.meta.url));
 const timeline = JSON.parse(readFileSync(join(dir, "timeline.json"), "utf8"));
 const remotion = join(dir, "node_modules/.bin/remotion");
 const output = fileURLToPath(new URL("../../scripts/resources/Guide", import.meta.url));
-const movie = "FinderToPanel.mp4";
-const stills = timeline.stillFrames.map((frame, index) => [`stage-${index + 1}.png`, frame]);
-stills.push(["completed.png", timeline.frames - 1]);
+const clips = [timeline.dialog, timeline.finder].map((clip, index) => {
+  const prefix = index === 0 ? "" : "finder-";
+  return {
+    ...clip,
+    movie: `${clip.id}.mp4`,
+    stills: [
+      ...clip.stillFrames.map((frame, i) => [`${prefix}stage-${i + 1}.png`, frame]),
+      [`${prefix}completed.png`, clip.frames - 1],
+    ],
+  };
+});
 const browser = process.env.REMOTION_BROWSER_EXECUTABLE;
 const browserArgs = browser ? [`--browser-executable=${browser}`] : [];
 
@@ -61,22 +69,29 @@ const work = mkdtempSync(join(dirname(output), ".guide-render-"));
 const ready = join(work, "Guide");
 try {
   mkdirSync(ready);
-  for (const [name, frame] of stills) {
-    await run(remotion, ["still", "src.tsx", "FinderToPanel", join(ready, name), `--frame=${frame}`, ...browserArgs]);
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== "--dialog")) {
+    throw new Error("Usage: npm run render -- [--dialog]");
   }
-  await run(remotion, ["render", "src.tsx", "FinderToPanel", join(ready, movie),
-    "--codec=h264", "--crf=17", "--pixel-format=yuv420p", "--concurrency=4", "--muted", ...browserArgs]);
+  const selectedClips = args.length ? clips.slice(0, 1) : clips;
+  for (const {id, frames, movie, stills} of selectedClips) {
+    for (const [name, frame] of stills) {
+      await run(remotion, ["still", "src.tsx", id, join(ready, name), `--frame=${frame}`, ...browserArgs]);
+    }
+    await run(remotion, ["render", "src.tsx", id, join(ready, movie),
+      "--codec=h264", "--crf=17", "--pixel-format=yuv420p", "--concurrency=4", "--muted", ...browserArgs]);
 
-  const video = await probe(join(ready, movie));
-  const [num, den] = video.r_frame_rate.split("/").map(Number);
-  if (video.codec_name !== "h264" || num / den !== timeline.fps || Number(video.nb_read_frames) !== timeline.frames) {
-    throw new Error(`Expected H.264 at ${timeline.fps} fps with ${timeline.frames} frames; received ${JSON.stringify(video)}`);
-  }
-  for (const [name] of stills) {
-    const image = await probe(join(ready, name));
-    if (image.codec_name !== "png" || Number(image.nb_read_frames) !== 1 ||
-        image.width !== video.width || image.height !== video.height) {
-      throw new Error(`Invalid still ${name}: ${JSON.stringify(image)}`);
+    const video = await probe(join(ready, movie));
+    const [num, den] = video.r_frame_rate.split("/").map(Number);
+    if (video.codec_name !== "h264" || num / den !== timeline.fps || Number(video.nb_read_frames) !== frames) {
+      throw new Error(`Expected ${movie} in H.264 at ${timeline.fps} fps with ${frames} frames; received ${JSON.stringify(video)}`);
+    }
+    for (const [name] of stills) {
+      const image = await probe(join(ready, name));
+      if (image.codec_name !== "png" || Number(image.nb_read_frames) !== 1 ||
+          image.width !== video.width || image.height !== video.height) {
+        throw new Error(`Invalid still ${name}: ${JSON.stringify(image)}`);
+      }
     }
   }
 
@@ -101,7 +116,7 @@ try {
         try files.moveItem(at: new, to: old)
     }
   `, ready, output]);
-  console.log(`Exported ${movie} and ${stills.length} stills to ${output}`);
+  console.log(`Exported ${selectedClips.length} video(s) and their stills to ${output}`);
 } finally {
   rmSync(work, {recursive: true, force: true});
 }

@@ -268,6 +268,7 @@ private func quit(_ apps: [NSRunningApplication], at installed: URL) async throw
 private func launch(at installed: URL, freshInstance: Bool) async throws {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = false
+    configuration.arguments = ["--background"]
     configuration.addsToRecentItems = false
     configuration.allowsRunningApplicationSubstitution = false
     configuration.createsNewApplicationInstance = freshInstance

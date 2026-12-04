@@ -54,8 +54,10 @@ struct LocalizationTests {
         let keys = ["settings.overlayPosition", "settings.vertical", "settings.horizontal", "settings.echo",
                     "settings.doubleOption", "settings.finderTypeSearch", "settings.finderTypeSearchHint",
                     "settings.glassTransparency", "settings.horizontalPlacement", "settings.leading", "settings.centered",
-                    "settings.tab.navigation", "settings.tab.permissions",
+                    "settings.tab.navigation", "settings.tab.permissions", "settings.tab.about",
                     "settings.group.dialog", "settings.group.finder", "settings.group.overlay", "settings.openPermissions",
+                    "guide.welcome", "app.description", "settings.about.authorAndProject", "settings.about.author",
+                    "settings.about.license", "settings.about.links", "settings.about.releases", "settings.about.issues",
                     "search.section.currentDirectory", "search.section.otherLocations", "search.finderSelect",
                     "search.shortcutMove", "search.shortcutCollapse", "finder.inputPermission", "finder.contextChanged"]
         for language in FolderitLanguage.supported {

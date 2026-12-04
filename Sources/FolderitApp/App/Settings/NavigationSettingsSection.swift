@@ -82,48 +82,58 @@ struct NavigationSettingsSection: View {
 
     private var fileDialogSection: some View {
         Section(language.text("settings.group.dialog")) {
-            Toggle(
-                language.text("settings.autoNavigate"),
+            animatedToggleRow(
+                title: language.text("settings.autoNavigate"),
                 isOn: Binding(
                     get: { state.automaticNavigation },
                     set: { act(.setAutomaticNavigation($0)) }
-                )
-            )
-            .accessibilityHint(language.text("settings.autoNavigateHint"))
-            .accessibilityIdentifier("settings.automaticNavigation")
+                ),
+                accessibilityHint: language.text("settings.autoNavigateHint"),
+                accessibilityIdentifier: "settings.automaticNavigation"
+            ) {
+                AutoNavigateDemoPreview(isActive: state.automaticNavigation)
+            }
 
-            Toggle(
-                language.text("settings.echo"),
+            animatedToggleRow(
+                title: language.text("settings.echo"),
                 isOn: Binding(
                     get: { state.showsAutoNavigationEcho },
                     set: { act(.setAutoNavigationEcho($0)) }
+                ),
+                accessibilityIdentifier: "settings.autoNavigationEcho"
+            ) {
+                AutoNavigationEchoDemoPreview(
+                    isActive: state.automaticNavigation && state.showsAutoNavigationEcho
                 )
-            )
+            }
             .disabled(!state.automaticNavigation)
-            .accessibilityIdentifier("settings.autoNavigationEcho")
 
-            Toggle(
-                language.text("settings.doubleOption"),
+            animatedToggleRow(
+                title: language.text("settings.doubleOption"),
                 isOn: Binding(
                     get: { state.doubleTapOptionEnabled },
                     set: { act(.setDoubleTapOption($0)) }
-                )
-            )
-            .accessibilityIdentifier("settings.doubleTapOption")
+                ),
+                accessibilityIdentifier: "settings.doubleTapOption"
+            ) {
+                DoubleOptionDemoPreview(isActive: state.doubleTapOptionEnabled)
+            }
         }
     }
 
     private var finderSection: some View {
         Section {
-            Toggle(
-                language.text("settings.finderTypeSearch"),
+            animatedToggleRow(
+                title: language.text("settings.finderTypeSearch"),
                 isOn: Binding(
                     get: { state.finderTypeSearchEnabled },
                     set: { act(.setFinderTypeSearch($0)) }
-                )
-            )
-            .accessibilityHint(language.text("settings.finderTypeSearchHint"))
-            .accessibilityIdentifier("settings.finderTypeSearch")
+                ),
+                accessibilityHint: language.text("settings.finderTypeSearchHint"),
+                accessibilityIdentifier: "settings.finderTypeSearch"
+            ) {
+                FinderTypeSearchDemoPreview(isActive: state.finderTypeSearchEnabled)
+            }
         } header: {
             Text(language.text("settings.group.finder"))
         } footer: {
@@ -132,5 +142,28 @@ struct NavigationSettingsSection: View {
                     .symbolRenderingMode(.multicolor)
             }
         }
+    }
+
+    private func animatedToggleRow<Preview: View>(
+        title: String,
+        isOn: Binding<Bool>,
+        accessibilityHint: String? = nil,
+        accessibilityIdentifier: String,
+        @ViewBuilder preview: () -> Preview
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            preview()
+
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 12)
+
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .accessibilityIdentifier(accessibilityIdentifier)
+                .accessibilityHint(accessibilityHint ?? "")
+        }
+        .padding(.vertical, 2)
     }
 }

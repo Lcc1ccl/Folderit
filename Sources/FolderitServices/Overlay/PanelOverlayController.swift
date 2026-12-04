@@ -422,11 +422,11 @@ private struct OverlayRowView: View {
     .padding(.vertical, 8)
     .background(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.clear)
+        .fill(isSelected ? Color(nsColor: FolderitPalette.accent).opacity(0.18) : Color.clear)
     )
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(isSelected ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.06))
+        .strokeBorder(isSelected ? Color(nsColor: FolderitPalette.accent).opacity(0.35) : Color.white.opacity(0.06))
     )
     .contentShape(Rectangle())
   }

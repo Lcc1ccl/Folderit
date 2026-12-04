@@ -393,4 +393,28 @@ struct SearchOverlayTests {
         let clampedTrailing = SearchOverlayPlacement(dialog: rightEdgeDialog, screen: screen, desiredHeight: 44, horizontalPlacement: .centered)
         #expect(clampedTrailing.frame.maxX == screen.maxX)
     }
+
+    @Test("Palette resolves Listary sky-blue tokens consistently in Light and Dark appearances")
+    func skyBluePaletteResolution() throws {
+        func rgb(_ color: NSColor, appearanceName: NSAppearance.Name) throws -> (Int, Int, Int) {
+            let appearance = try #require(NSAppearance(named: appearanceName))
+            var resolved: NSColor?
+            appearance.performAsCurrentDrawingAppearance {
+                resolved = color.usingColorSpace(.sRGB)
+            }
+            let srgb = try #require(resolved)
+            return (
+                Int((srgb.redComponent * 255).rounded()),
+                Int((srgb.greenComponent * 255).rounded()),
+                Int((srgb.blueComponent * 255).rounded())
+            )
+        }
+
+        #expect(try rgb(FolderitPalette.accent, appearanceName: .aqua) == (52, 173, 255))
+        #expect(try rgb(FolderitPalette.accent, appearanceName: .darkAqua) == (84, 190, 255))
+        #expect(try rgb(FolderitPalette.accentText, appearanceName: .aqua) == (10, 116, 201))
+        #expect(try rgb(FolderitPalette.accentText, appearanceName: .darkAqua) == (84, 190, 255))
+        #expect(try rgb(FolderitPalette.onAccent, appearanceName: .aqua) == (255, 255, 255))
+        #expect(try rgb(FolderitPalette.onAccent, appearanceName: .darkAqua) == (8, 25, 41))
+    }
 }

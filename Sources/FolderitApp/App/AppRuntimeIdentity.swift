@@ -76,7 +76,10 @@ enum AppRuntimeIdentity {
         plist["CFBundleIconFile"] = icon.lastPathComponent
         let guide = resources.appendingPathComponent("Guide", isDirectory: true)
         try fm.createDirectory(at: guide, withIntermediateDirectories: true)
-        for name in ["FinderToPanel.mp4", "stage-1.png", "stage-2.png", "stage-3.png", "completed.png"] {
+        for name in [
+            "FinderToPanel.mp4", "stage-1.png", "stage-2.png", "stage-3.png", "completed.png",
+            "FinderSearch.mp4", "finder-stage-1.png", "finder-stage-2.png", "finder-stage-3.png", "finder-completed.png",
+        ] {
             let source = projectRoot.appendingPathComponent("scripts/resources/Guide").appendingPathComponent(name)
             try fm.copyItem(at: source, to: guide.appendingPathComponent(name))
         }

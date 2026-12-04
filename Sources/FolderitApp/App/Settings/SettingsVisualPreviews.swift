@@ -31,11 +31,11 @@ struct AppearancePreviewCard: View {
 
     private func windowSwatch(isDark: Bool) -> some View {
         let wallTop = isDark
-            ? Color(red: 0.14, green: 0.16, blue: 0.21)
-            : Color(red: 0.86, green: 0.90, blue: 0.95)
+            ? Color(red: 0.11, green: 0.16, blue: 0.22)
+            : Color(red: 0.87, green: 0.94, blue: 1.0)
         let wallBottom = isDark
-            ? Color(red: 0.09, green: 0.11, blue: 0.15)
-            : Color(red: 0.78, green: 0.84, blue: 0.92)
+            ? Color(red: 0.07, green: 0.10, blue: 0.15)
+            : Color(red: 0.77, green: 0.89, blue: 0.99)
         let chrome = isDark ? Color(white: 0.22) : Color(white: 0.97)
         let content = isDark ? Color(white: 0.14) : Color.white
         let line = isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.16)
@@ -56,7 +56,7 @@ struct AppearancePreviewCard: View {
 
                 VStack(alignment: .leading, spacing: 3.5) {
                     Capsule()
-                        .fill(Color.accentColor)
+                        .fill(Color(nsColor: FolderitPalette.accent))
                         .frame(width: 24, height: 4)
                     Capsule()
                         .fill(line)
@@ -122,7 +122,7 @@ struct OverlayPositionPreviewCard: View {
         }
         .padding(.horizontal, 3.5)
         .frame(width: width, height: height)
-        .background(Color.accentColor.opacity(0.88), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .background(Color(nsColor: FolderitPalette.accent).opacity(0.9), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
@@ -141,7 +141,7 @@ struct OverlayPositionPreviewCard: View {
         }
         .padding(3.5)
         .frame(width: width, height: height, alignment: .topLeading)
-        .background(Color.accentColor.opacity(0.88), in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+        .background(Color(nsColor: FolderitPalette.accent).opacity(0.9), in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
@@ -192,7 +192,7 @@ struct HorizontalPlacementPreviewCard: View {
                 }
                 .padding(.horizontal, 3.5)
                 .frame(width: 32, height: 8)
-                .background(Color.accentColor.opacity(0.88), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .background(Color(nsColor: FolderitPalette.accent).opacity(0.9), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
@@ -231,7 +231,7 @@ struct GlassTransparencySwatch: View {
         ZStack {
             HStack(spacing: 3) {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.85))
+                    .fill(Color(nsColor: FolderitPalette.accent).opacity(0.88))
                     .frame(width: 8, height: 12)
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(Color.primary.opacity(0.28))

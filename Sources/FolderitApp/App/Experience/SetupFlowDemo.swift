@@ -4,69 +4,108 @@ import FolderitServices
 import FolderitDomain
 import SwiftUI
 
-/// Frame times match the scenes in tools/onboarding-film/timeline.json.
+/// Frame times match the two compositions in tools/onboarding-film/timeline.json.
+enum GuideClip: String, CaseIterable {
+    case dialog, finder
+
+    var movieName: String { self == .dialog ? "FinderToPanel" : "FinderSearch" }
+    var titleKey: String { self == .dialog ? "guide.dialogClip" : "guide.finderClip" }
+    var completionKey: String { self == .dialog ? "guide.completed" : "guide.finderCompleted" }
+    private var stageStarts: [Int64] { self == .dialog ? [0, 53, 132] : [0, 79, 145] }
+    private var posterFrames: [Int64] { self == .dialog ? [0, 76, 154] : [42, 123, 190] }
+    var resultTime: CMTime { CMTime(value: self == .dialog ? 233 : 163, timescale: 30) }
+
+    func stage(at seconds: Double) -> GuideStage {
+        if seconds < startTime(.second).seconds { return .first }
+        if seconds < startTime(.third).seconds { return .second }
+        return .third
+    }
+
+    func startTime(_ stage: GuideStage) -> CMTime {
+        CMTime(value: stageStarts[stage.rawValue - 1], timescale: 30)
+    }
+
+    func posterTime(_ stage: GuideStage) -> CMTime {
+        CMTime(value: posterFrames[stage.rawValue - 1], timescale: 30)
+    }
+
+    func posterName(_ stage: GuideStage, completed: Bool) -> String {
+        let prefix = self == .dialog ? "" : "finder-"
+        return prefix + (completed ? "completed" : "stage-\(stage.rawValue)")
+    }
+
+    func caption(_ stage: GuideStage, in language: FolderitLanguage) -> String {
+        let key = switch (self, stage) {
+        case (.dialog, .first): "guide.dialogPurpose"
+        case (.dialog, .second): "guide.panelStage"
+        case (.dialog, .third): "guide.searchStage"
+        case (.finder, .first): "guide.finderStage"
+        case (.finder, .second): "guide.finderTyping"
+        case (.finder, .third): "guide.finderReturn"
+        }
+        return language.text(key)
+    }
+}
+
 enum GuideStage: Int, CaseIterable {
-    case finder = 1
-    case panel, search
-
-    init(seconds: Double) {
-        if seconds < 120.0 / 30.0 {
-            self = .finder
-        } else if seconds < 270.0 / 30.0 {
-            self = .panel
-        } else {
-            self = .search
-        }
-    }
-
-    func caption(in language: FolderitLanguage) -> String {
-        switch self {
-        case .finder: language.text("guide.finderStage")
-        case .panel: language.text("guide.panelStage")
-        case .search: language.text("guide.searchStage")
-        }
-    }
+    case first = 1
+    case second, third
 
     var next: Self {
         switch self {
-        case .finder: .panel
-        case .panel: .search
-        case .search: .finder
+        case .first: .second
+        case .second: .third
+        case .third: .first
         }
-    }
-
-    // Match the stills exported by render.mjs when switching back to motion.
-    var posterTime: CMTime {
-        let frame: Int64 =
-            switch self {
-            case .finder: 90
-            case .panel: 234
-            case .search: 387
-            }
-        return CMTime(value: frame, timescale: 30)
     }
 }
 
 @MainActor
 final class GuidePlayback: ObservableObject {
-    @Published var stage = GuideStage.finder
+    @Published private(set) var clip = GuideClip.dialog
+    @Published var stage = GuideStage.first
     @Published var wantsPlayback = true
     @Published var ended = false
     @Published var mediaFailed = false
     @Published private(set) var player: AVPlayer?
+    @Published private var reachedResult = false
     private var resumeTime = CMTime.zero
     private var visibleAndActive = false
     private var allowsMotion = false
     private var timeObserver: Any?
     private var observers = [NSObjectProtocol]()
     private var statusObserver: NSKeyValueObservation?
-    private let movieURL: URL?
+    private let guideDirectory: URL?
 
-    init(movieURL: URL? = Bundle.main.url(forResource: "FinderToPanel", withExtension: "mp4", subdirectory: "Guide")) {
-        self.movieURL = movieURL
+    init(guideDirectory: URL? = Bundle.main.resourceURL?.appendingPathComponent("Guide", isDirectory: true)) {
+        self.guideDirectory = guideDirectory
+    }
+
+    private var movieURL: URL? {
+        guard let url = guideDirectory?.appendingPathComponent(clip.movieName + ".mp4"),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return url
     }
 
     var hasMovie: Bool { movieURL != nil && !mediaFailed }
+
+    var showsResult: Bool {
+        if ended { return true }
+        if player != nil { return reachedResult }
+        return clip.posterTime(stage) >= clip.resultTime
+    }
+
+    func select(_ target: GuideClip) {
+        guard clip != target else { return }
+        releasePlayer()
+        clip = target
+        resumeTime = .zero
+        updatePosition(at: resumeTime)
+        mediaFailed = false
+        ended = false
+        wantsPlayback = true
+        update(visibleAndActive: visibleAndActive, allowsMotion: allowsMotion)
+    }
 
     private func loadPlayer() {
         guard player == nil, let movieURL else { return }
@@ -76,13 +115,12 @@ final class GuidePlayback: ObservableObject {
         player.actionAtItemEnd = .pause
         self.player = player
         player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero)
-        let interval = CMTime(value: 1, timescale: 8)
+        let interval = CMTime(value: 1, timescale: 30)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) {
             [weak self, weak player] time in
             MainActor.assumeIsolated {
                 guard let self, let player, self.player === player else { return }
-                let current = GuideStage(seconds: time.seconds)
-                if self.stage != current { self.stage = current }
+                self.updatePosition(at: time)
             }
         }
         observers.append(
@@ -93,7 +131,7 @@ final class GuidePlayback: ObservableObject {
                     guard let self, self.player?.currentItem === item else { return }
                     self.ended = true
                     self.wantsPlayback = false
-                    self.stage = .search
+                    self.stage = .third
                     self.releasePlayer()
                 }
             })
@@ -107,11 +145,22 @@ final class GuidePlayback: ObservableObject {
         }
     }
 
+    private func updatePosition(at time: CMTime) {
+        guard time.isNumeric else { return }
+        let current = clip.stage(at: time.seconds)
+        if stage != current { stage = current }
+        let showsResult = time >= clip.resultTime
+        if reachedResult != showsResult { reachedResult = showsResult }
+    }
+
     private func releasePlayer() {
         guard let player else { return }
         player.pause()
         let time = player.currentTime()
-        if time.isNumeric, player.currentItem?.status == .readyToPlay { resumeTime = time }
+        if time.isNumeric, player.currentItem?.status == .readyToPlay {
+            resumeTime = time
+            updatePosition(at: time)
+        }
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         observers.forEach(NotificationCenter.default.removeObserver)
@@ -133,26 +182,23 @@ final class GuidePlayback: ObservableObject {
     }
 
     func advanceStoryboard() {
-        stage = stage.next
-        resumeTime = stage.posterTime
-        ended = false
+        jump(to: stage.next)
         wantsPlayback = false
     }
 
     func jump(to target: GuideStage) {
-        stage = target
-        resumeTime = target.posterTime
+        let time = player == nil ? clip.posterTime(target) : clip.startTime(target)
+        resumeTime = time
         ended = false
-        if let player {
-            player.seek(to: target.posterTime, toleranceBefore: .zero, toleranceAfter: .zero)
-        }
+        updatePosition(at: time)
+        player?.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func toggle() {
         if ended {
             ended = false
-            stage = .finder
             resumeTime = .zero
+            updatePosition(at: resumeTime)
         }
         wantsPlayback.toggle()
         update(visibleAndActive: visibleAndActive, allowsMotion: allowsMotion)
@@ -192,84 +238,99 @@ private struct GuideVideoSurface: NSViewRepresentable {
 
 struct SetupFlowDemo: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.controlActiveState) private var windowActivity
     @ObservedObject var playback: GuidePlayback
-    var glassTransparency: Double = 0.65
     let language: FolderitLanguage
     private var storyboard: Bool { reduceMotion || !playback.hasMovie }
-    private var showsCompletion: Bool { playback.ended && !storyboard }
     private var poster: NSImage? {
-        let name = showsCompletion ? "completed" : "stage-\(playback.stage.rawValue)"
+        let name = playback.clip.posterName(playback.stage, completed: playback.ended)
         return Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Guide")
             .flatMap(NSImage.init(contentsOf:))
     }
     private var controlLabel: String {
-        if storyboard { return language.text(playback.stage == .search ? "guide.firstStep" : "guide.next") }
+        if storyboard { return language.text(playback.stage == .third ? "guide.firstStep" : "guide.next") }
         if playback.ended { return language.text("guide.replay") }
         return language.text(playback.wantsPlayback ? "guide.pause" : "guide.resume")
     }
 
     var body: some View {
-        Color(nsColor: .windowBackgroundColor)
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay {
-                Group {
-                    if let image = poster {
-                        Image(nsImage: image).resizable().scaledToFit()
-                    }
-                    if !storyboard, let player = playback.player {
-                        GuideVideoSurface(player: player)
-                    }
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-            .overlay(alignment: .bottom) {
-                floatingControlCapsule
-                    .padding(10)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay {
-                if contrast == .increased {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-                        .allowsHitTesting(false)
+        VStack(spacing: 10) {
+            Picker(language.text("guide.accessibilityLabel"), selection: Binding(get: { playback.clip }, set: { playback.select($0) })) {
+                ForEach(GuideClip.allCases, id: \.self) { clip in
+                    Text(language.text(clip.titleKey)).tag(clip)
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(language.text("guide.accessibilityLabel"))
-            .onAppear { updateActivity() }
-            .onDisappear { playback.update(visibleAndActive: false, allowsMotion: false) }
-            .onChange(of: windowActivity) { _, _ in updateActivity() }
-            .onChange(of: reduceMotion) { _, _ in updateActivity() }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("Folderit.Guide.Clip")
+
+            preview
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(language.text("guide.accessibilityLabel"))
+        .accessibilityIdentifier("Folderit.Guide.Demo")
+        .onAppear { updateActivity() }
+        .onDisappear { playback.update(visibleAndActive: false, allowsMotion: false) }
+        .onChange(of: windowActivity) { _, _ in updateActivity() }
+        .onChange(of: reduceMotion) { _, _ in updateActivity() }
     }
 
-    @ViewBuilder
-    private var floatingControlCapsule: some View {
-        let barContent = HStack(spacing: 8) {
-            HStack(spacing: 5) {
+    private var preview: some View {
+        let frame = RoundedRectangle(cornerRadius: 14)
+        return VStack(spacing: 0) {
+            Color(white: 0.125)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay {
+                    Group {
+                        if let image = poster {
+                            Image(nsImage: image).resizable().scaledToFit()
+                        }
+                        if !storyboard, let player = playback.player {
+                            GuideVideoSurface(player: player)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            Divider()
+            playbackControls
+                .background(Color(nsColor: .controlBackgroundColor))
+        }
+        .clipShape(frame)
+        .overlay {
+            frame.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.38 : 0.12))
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 16, y: 7)
+    }
+
+    private var playbackControls: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
                 ForEach(GuideStage.allCases, id: \.rawValue) { stage in
                     let active = playback.stage == stage
                     Button {
                         playback.jump(to: stage)
                     } label: {
                         Capsule()
-                            .fill(active ? Color(nsColor: FolderitPalette.accent) : Color.secondary.opacity(0.45))
-                            .frame(width: active ? 16 : 6, height: 6)
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 1)
+                            .fill(active ? Color(nsColor: FolderitPalette.accent) : Color.secondary.opacity(0.55))
+                            .frame(width: active ? 14 : 5, height: 5)
+                            .frame(width: 20, height: 26)
                             .contentShape(Rectangle())
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: playback.stage)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(language.text("guide.stepAccessibility", stage.rawValue, stage.caption(in: language)))
+                    .accessibilityLabel(language.text("guide.stepAccessibility", stage.rawValue,
+                                                      playback.clip.caption(stage, in: language)))
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
-            Text(showsCompletion ? language.text("guide.completed") : playback.stage.caption(in: language))
-                .font(.system(size: 11.5, weight: .semibold))
-                .lineLimit(1)
+            Text(playback.showsResult ? language.text(playback.clip.completionKey) : playback.clip.caption(playback.stage, in: language))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
             Spacer(minLength: 4)
             Button {
                 if storyboard { playback.advanceStoryboard() } else { playback.toggle() }
@@ -281,7 +342,8 @@ struct SetupFlowDemo: View {
                             ? "arrow.counterclockwise" : playback.wantsPlayback ? "pause.fill" : "play.fill"
                 )
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: 26, height: 22)
+                .frame(width: 28, height: 26)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(controlLabel)
@@ -289,27 +351,7 @@ struct SetupFlowDemo: View {
             .accessibilityIdentifier("Folderit.Guide.Playback")
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-
-        if #available(macOS 26.0, *), !reduceTransparency, glassTransparency > 0.02 {
-            let style: Glass = glassTransparency >= 0.78 ? .clear : .regular
-            let veilOpacity = glassTransparency < 0.65 ? ((0.65 - glassTransparency) / 0.65) * 0.78 : 0
-            GlassEffectContainer(spacing: 8) {
-                barContent
-                    .background {
-                        if veilOpacity > 0 {
-                            Capsule().fill(Color(nsColor: .windowBackgroundColor).opacity(veilOpacity))
-                        }
-                    }
-                    .glassEffect(style, in: Capsule())
-            }
-        } else {
-            barContent
-                .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.75)
-                }
-        }
+        .padding(.vertical, 4)
     }
 
     private func updateActivity() {

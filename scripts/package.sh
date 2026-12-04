@@ -85,7 +85,10 @@ updates="$support/Updates"
 installed="$HOME/Applications/Folderit.app"
 rollback="$support/Rollback/Folderit-previous.zip"
 
-guide_assets=(FinderToPanel.mp4 stage-1.png stage-2.png stage-3.png completed.png)
+guide_assets=(
+    FinderToPanel.mp4 stage-1.png stage-2.png stage-3.png completed.png
+    FinderSearch.mp4 finder-stage-1.png finder-stage-2.png finder-stage-3.png finder-completed.png
+)
 for asset in "${guide_assets[@]}"; do
     if [[ ! -s "scripts/resources/Guide/$asset" ]]; then
         echo "Missing onboarding resource: scripts/resources/Guide/$asset" >&2

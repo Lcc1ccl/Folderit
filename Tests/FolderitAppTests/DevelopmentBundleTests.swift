@@ -30,10 +30,16 @@ struct DevelopmentBundleTests {
                 #expect(try Data(contentsOf: bundled) == Data(contentsOf: source))
             }
         }
-        let video = app.appendingPathComponent("Contents/Resources/Guide/FinderToPanel.mp4")
-        #expect(
-            try Data(contentsOf: video)
-                == Data(contentsOf: project.appendingPathComponent("scripts/resources/Guide/FinderToPanel.mp4")))
+        let guide = "Contents/Resources/Guide/"
+        for clip in GuideClip.allCases {
+            let files = [clip.movieName + ".mp4", clip.posterName(.third, completed: true) + ".png"] +
+                GuideStage.allCases.map { clip.posterName($0, completed: false) + ".png" }
+            for file in files {
+                #expect(
+                    try Data(contentsOf: app.appendingPathComponent(guide + file))
+                        == Data(contentsOf: project.appendingPathComponent("scripts/resources/Guide/" + file)))
+            }
+        }
         let signature = app.appendingPathComponent("Contents/_CodeSignature/CodeResources")
         let firstSignature = try Data(contentsOf: signature)
         #expect(throws: (any Error).self) {

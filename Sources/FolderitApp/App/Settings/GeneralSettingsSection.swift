@@ -12,7 +12,6 @@ struct GeneralSettingsSection: View {
         NativeSettingsForm {
             systemSection
             softwareUpdateSection
-            aboutSection
         }
     }
 
@@ -151,50 +150,5 @@ struct GeneralSettingsSection: View {
         } else {
             Text(language.text("settings.updates"))
         }
-    }
-
-    private var aboutSection: some View {
-        Section(language.text("settings.about")) {
-            HStack(spacing: 12) {
-                FolderitMark()
-                    .frame(width: 34, height: 34)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Folderit")
-                        .fontWeight(.medium)
-                    if let versionText = Self.versionDisplayText {
-                        Text(versionText)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .accessibilityIdentifier("settings.about.version")
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                Button(language.text("menu.guide")) {
-                    act(.openGuide)
-                }
-                .accessibilityIdentifier("settings.about.guide")
-
-                Link(
-                    language.text("settings.projectHome"),
-                    destination: URL(string: "https://github.com/Lcc1ccl/Folderit")!
-                )
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("settings.about.project")
-            }
-        }
-    }
-
-    static var versionDisplayText: String? {
-        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else {
-            return nil
-        }
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        return build.map { "\(version) (\($0))" } ?? version
     }
 }

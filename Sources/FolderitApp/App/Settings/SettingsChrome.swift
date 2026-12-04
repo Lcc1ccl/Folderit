@@ -1,3 +1,4 @@
+import FolderitServices
 import SwiftUI
 
 enum SettingsMetrics {
@@ -189,27 +190,9 @@ extension View {
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius + gap + width, style: .continuous)
                     .strokeBorder(
-                        isOn ? Color.accentColor : Color.clear,
+                        isOn ? Color(nsColor: FolderitPalette.accent) : Color.clear,
                         lineWidth: width
                     )
             )
-    }
-
-    @ViewBuilder
-    func primaryNativeButton() -> some View {
-        if #available(macOS 26.0, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
-    }
-
-    @ViewBuilder
-    func secondaryNativeButton() -> some View {
-        if #available(macOS 26.0, *) {
-            buttonStyle(.glass)
-        } else {
-            buttonStyle(.bordered)
-        }
     }
 }

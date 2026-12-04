@@ -840,7 +840,7 @@ private final class ResultsTable: NSTableView {
         let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         selectionPillLayer.backgroundColor = FolderitPalette.accent.withAlphaComponent(highContrast ? 0.22 : 0.16).cgColor
         selectionPillLayer.borderWidth = highContrast ? 1 : 0
-        selectionPillLayer.borderColor = FolderitPalette.accent.cgColor
+        selectionPillLayer.borderColor = (highContrast ? FolderitPalette.accentText : FolderitPalette.accent).cgColor
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         selectionRimLayer.isHidden = highContrast
         selectionRimLayer.borderColor = NSColor.white.withAlphaComponent(dark ? 0.14 : 0.45).cgColor
@@ -1111,12 +1111,12 @@ private final class EchoPillView: NSView {
         layer?.cornerCurve = .continuous
         iconView.image = NSImage(systemSymbolName: "arrow.turn.down.right", accessibilityDescription: nil)
         iconView.symbolConfiguration = .init(pointSize: 11, weight: .semibold)
-        iconView.contentTintColor = FolderitPalette.accent
+        iconView.contentTintColor = FolderitPalette.accentText
         iconView.setAccessibilityHidden(true)
         addSubview(iconView)
 
         label.font = .systemFont(ofSize: 12.5, weight: .medium)
-        label.textColor = FolderitPalette.accent
+        label.textColor = FolderitPalette.accentText
         label.lineBreakMode = .byTruncatingMiddle
         addSubview(label)
         refreshColors()
@@ -1184,7 +1184,8 @@ private final class KeycapBadgeView: NSView {
 
     func refreshAppearance() {
         if highlighted {
-            layer?.backgroundColor = FolderitPalette.accent.cgColor
+            let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            layer?.backgroundColor = (highContrast ? FolderitPalette.accentText : FolderitPalette.accent).cgColor
             layer?.borderColor = NSColor.clear.cgColor
             label.textColor = FolderitPalette.onAccent
         } else {
@@ -1522,7 +1523,7 @@ private final class SearchResultCell: NSTableCellView {
         )
         let nsRange = NSRange(range, in: displayName)
         attributed.addAttributes(
-            [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: FolderitPalette.accent],
+            [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: FolderitPalette.accentText],
             range: nsRange
         )
         name.attributedStringValue = attributed
@@ -1532,7 +1533,7 @@ private final class SearchResultCell: NSTableCellView {
         if selected { return FolderitPalette.accent }
         switch sectionKind {
         case .pinned: return FolderitPalette.accent
-        case .finder: return .systemBlue
+        case .finder: return FolderitPalette.accent.withAlphaComponent(0.76)
         case .recentOrHits: return .secondaryLabelColor
         }
     }

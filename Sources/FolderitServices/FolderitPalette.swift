@@ -3,14 +3,21 @@ import AppKit
 public enum FolderitPalette {
   public static let accent = NSColor(name: "FolderitAccent") { appearance in
     if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
-      return NSColor(srgbRed: 167 / 255, green: 180 / 255, blue: 1, alpha: 1)
+      return NSColor(srgbRed: 84 / 255, green: 190 / 255, blue: 1, alpha: 1)
     }
-    return NSColor(srgbRed: 70 / 255, green: 91 / 255, blue: 196 / 255, alpha: 1)
+    return NSColor(srgbRed: 52 / 255, green: 173 / 255, blue: 1, alpha: 1)
+  }
+
+  public static let accentText = NSColor(name: "FolderitAccentText") { appearance in
+    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+      return NSColor(srgbRed: 84 / 255, green: 190 / 255, blue: 1, alpha: 1)
+    }
+    return NSColor(srgbRed: 10 / 255, green: 116 / 255, blue: 201 / 255, alpha: 1)
   }
 
   public static let onAccent = NSColor(name: "FolderitOnAccent") { appearance in
     if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
-      return NSColor(srgbRed: 25 / 255, green: 26 / 255, blue: 32 / 255, alpha: 1)
+      return NSColor(srgbRed: 8 / 255, green: 25 / 255, blue: 41 / 255, alpha: 1)
     }
     return .white
   }

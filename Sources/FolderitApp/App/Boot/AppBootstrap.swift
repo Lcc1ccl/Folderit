@@ -63,7 +63,7 @@ final class AppBootstrap {
         )
     }
 
-    func start(launchedAtLogin: Bool) {
+    func start(inBackground: Bool) {
         configureSettings()
         updateLanguage()
         menu.onOpenSettings = { [weak self] in self?.openSettings() }
@@ -106,12 +106,10 @@ final class AppBootstrap {
 
         updater.start(automatic: preferences.automaticallyCheckForUpdates)
         live = true
-        if !preferences.dismissedWelcome {
-            settings.showOnboarding()
-        } else if !preferences.showsMenuBarIcon, !launchedAtLogin {
-            openSettings()
-        } else {
+        if inBackground {
             restartPermissionWatch()
+        } else {
+            reopen()
         }
     }
 
@@ -179,8 +177,11 @@ final class AppBootstrap {
     }
 
     func reopen() {
-        if !settings.bringBackWindow() {
-            openSettings()
+        guard !settings.bringBackWindow() else { return }
+        if preferences.dismissedWelcome {
+            settings.showSettings()
+        } else {
+            settings.showOnboarding()
         }
     }
 
@@ -266,7 +267,12 @@ final class AppBootstrap {
         }
     }
 
-    func refreshWhenActive() {
+    func didBecomeActive() {
+        settings.finishPendingPresentation()
+        refreshWhenActive()
+    }
+
+    private func refreshWhenActive() {
         updateLoginItemPresentation()
         Task { await refreshPermissions() }
     }

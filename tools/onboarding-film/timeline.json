@@ -1,6 +1,18 @@
 {
   "fps": 30,
-  "frames": 480,
-  "stageStarts": [0, 120, 270],
-  "stillFrames": [90, 234, 387]
+  "dialog": {
+    "id": "FinderToPanel",
+    "frames": 252,
+    "trimBefore": 87,
+    "stageStarts": [0, 53, 132],
+    "resultFrame": 233,
+    "stillFrames": [0, 76, 154]
+  },
+  "finder": {
+    "id": "FinderSearch",
+    "frames": 264,
+    "stageStarts": [0, 79, 145],
+    "resultFrame": 163,
+    "stillFrames": [42, 123, 190]
+  }
 }

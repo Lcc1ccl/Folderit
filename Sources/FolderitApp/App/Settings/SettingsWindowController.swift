@@ -17,14 +17,14 @@ enum SettingsPage {
 
     var initialSize: CGSize {
         switch self {
-        case .onboarding: CGSize(width: 760, height: 566)
+        case .onboarding: CGSize(width: 1120, height: 630)
         case .settings: SettingsMetrics.defaultSettingsSize
         }
     }
 
     var minimumSize: CGSize {
         switch self {
-        case .onboarding: CGSize(width: 510, height: 350)
+        case .onboarding: .zero  // The fixed guide window is sized to fit the display.
         case .settings: CGSize(width: SettingsMetrics.paneWidth, height: SettingsMetrics.minSettingsHeight)
         }
     }
@@ -223,6 +223,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     private let state = SettingsWindowState()
     private var promotedActivationPolicy = false
+    private var temporaryPresentationObserver: NSObjectProtocol?
     private var settingsToolbar: NSToolbar?
     private var hasSizedSettingsWindow = false
 
@@ -340,15 +341,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
             if wasLoaded { window.saveFrame(usingName: previousPage.frameName) }
             window.setFrameAutosaveName("")
             hasSizedSettingsWindow = false
-            if !window.setFrameUsingName(page.frameName) {
-                let top = window.frame.maxY
+            let restoredFrame = window.setFrameUsingName(page.frameName)
+            if page == .onboarding, let screen = window.screen ?? NSScreen.main {
+                let anchor = wasLoaded || restoredFrame ? window.frame : nil
+                window.setFrame(Self.onboardingFrame(in: screen.visibleFrame, near: anchor), display: true)
+            } else if page == .onboarding || !restoredFrame {
+                let topLeft = CGPoint(x: window.frame.minX, y: window.frame.maxY)
                 window.setContentSize(page.initialSize)
-                if wasLoaded {
-                    window.setFrameTopLeftPoint(CGPoint(x: window.frame.minX, y: top))
+                if wasLoaded || restoredFrame {
+                    window.setFrameTopLeftPoint(topLeft)
                 } else {
                     window.center()
                 }
-            } else if page == .settings {
+            } else {
                 Self.fitSettingsContentSize(
                     width: SettingsMetrics.paneWidth,
                     height: window.contentRect(forFrameRect: window.frame).height,
@@ -364,15 +369,47 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         }
         if NSApp.isHidden { NSApp.unhide(nil) }
         window.deminiaturize(nil)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-        // An accessory app can still be waiting for the WindowServer to switch
-        // activation policies. Order this explicitly opened window now.
-        window.orderFrontRegardless()
+        if NSApp.isActive {
+            endTemporaryPresentation()
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            presentBeforeActivation(window)
+        }
         onWindowVisibilityChanged?()
     }
 
+    private func presentBeforeActivation(_ window: NSWindow) {
+        if temporaryPresentationObserver == nil {
+            let previousPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            temporaryPresentationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                      app.processIdentifier != previousPID, app.processIdentifier != getpid() else { return }
+                MainActor.assumeIsolated { self?.endTemporaryPresentation() }
+            }
+        }
+        // Keep explicitly opened settings visible while AppKit decides whether to activate us.
+        window.level = .floating
+        window.orderFrontRegardless()
+        NSApp.activate()
+    }
+
+    func finishPendingPresentation() {
+        guard temporaryPresentationObserver != nil else { return }
+        endTemporaryPresentation()
+        if isShowingWindow { window?.makeKeyAndOrderFront(nil) }
+    }
+
+    private func endTemporaryPresentation() {
+        guard let observer = temporaryPresentationObserver else { return }
+        temporaryPresentationObserver = nil
+        NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        window?.level = .normal
+    }
+
     func windowWillClose(_ notification: Notification) {
+        endTemporaryPresentation()
         state.guidePlayback.update(visibleAndActive: false, allowsMotion: false)
         window?.saveFrame(usingName: state.page.frameName)
         window?.toolbar = nil
@@ -388,7 +425,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
         onWindowVisibilityChanged?()
     }
 
-    func windowDidMiniaturize(_ notification: Notification) { onWindowVisibilityChanged?() }
+    func windowDidBecomeKey(_ notification: Notification) { endTemporaryPresentation() }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        endTemporaryPresentation()
+        onWindowVisibilityChanged?()
+    }
+
     func windowDidDeminiaturize(_ notification: Notification) { onWindowVisibilityChanged?() }
 
     // MARK: - Window Chrome & Toolbar
@@ -396,15 +439,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     static func styleMask(for page: SettingsPage) -> NSWindow.StyleMask {
         switch page {
         case .settings: [.titled, .closable, .miniaturizable]
-        case .onboarding: [.titled, .closable, .miniaturizable, .resizable]
+        case .onboarding: [.titled, .closable, .miniaturizable, .fullSizeContentView]
         }
     }
 
     private func applyWindowChrome(for page: SettingsPage, to window: NSWindow) {
         window.styleMask = Self.styleMask(for: page)
         window.contentMinSize = page.minimumSize
-        window.titleVisibility = .visible
-        window.titlebarAppearsTransparent = false
+        window.titleVisibility = page == .onboarding ? .hidden : .visible
+        window.titlebarAppearsTransparent = page == .onboarding
         window.isMovableByWindowBackground = false
         if page == .settings {
             window.titlebarSeparatorStyle = .automatic
@@ -470,6 +513,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
             height: targetHeight,
             on: window,
             animated: animated
+        )
+    }
+
+    static func onboardingFrame(in screen: CGRect, near savedFrame: CGRect?) -> CGRect {
+        let preferredSize = SettingsPage.onboarding.initialSize
+        let width = min(preferredSize.width, screen.width)
+        let height = min(preferredSize.height, screen.height)
+        let x = (savedFrame?.midX ?? screen.midX) - width / 2
+        let top = savedFrame?.maxY ?? (screen.midY + height / 2)
+        return CGRect(
+            x: min(max(x, screen.minX), screen.maxX - width),
+            y: min(max(top - height, screen.minY), screen.maxY - height),
+            width: width,
+            height: height
         )
     }
 

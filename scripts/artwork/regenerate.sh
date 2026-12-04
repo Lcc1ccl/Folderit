@@ -14,4 +14,4 @@ for points in 16 32 128 256 512; do
     sips -z "$double" "$double" "$work/master.png" --out "$setdir/icon_${points}x${points}@2x.png" >/dev/null
 done
 iconutil -c icns "$setdir" -o scripts/artwork/Folderit.icns
-cp "$setdir/icon_128x128.png" docs/images/folderit.png
+cp "$setdir/icon_128x128@2x.png" docs/images/folderit.png

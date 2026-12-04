@@ -64,7 +64,7 @@ struct SettingsWindowStateTests {
     }
 
     @Test func toolbarSectionsRoundTripIdentifiersAndPreserveSelectionAcrossPresent() {
-        #expect(SettingsSection.allCases == [.general, .navigation, .appearance, .permissions])
+        #expect(SettingsSection.allCases == [.general, .navigation, .appearance, .permissions, .about])
         for section in SettingsSection.allCases {
             #expect(SettingsSection.from(toolbarIdentifier: section.toolbarIdentifier) == section)
             for language in FolderitLanguage.supported {
@@ -74,10 +74,20 @@ struct SettingsWindowStateTests {
 
         let state = SettingsWindowState()
         #expect(state.selectedSection == .general)
-        state.selectSection(.appearance)
-        #expect(state.selectedSection == .appearance)
+        state.selectSection(.about)
+        #expect(state.selectedSection == .about)
         state.present(.settings)
-        #expect(state.selectedSection == .appearance)
+        #expect(state.selectedSection == .about)
+    }
+
+    @Test func aboutMetadataExposesVerifiedAuthorAndProjectLinks() {
+        #expect(FolderitAboutMetadata.authorName == "艾尔西西")
+        #expect(FolderitAboutMetadata.authorHandle == "@Lcc1ccl")
+        #expect(FolderitAboutMetadata.authorURL.absoluteString == "https://github.com/Lcc1ccl")
+        #expect(FolderitAboutMetadata.repositoryURL.absoluteString == "https://github.com/Lcc1ccl/Folderit")
+        #expect(FolderitAboutMetadata.releasesURL.absoluteString == "https://github.com/Lcc1ccl/Folderit/releases")
+        #expect(FolderitAboutMetadata.issuesURL.absoluteString == "https://github.com/Lcc1ccl/Folderit/issues")
+        #expect(FolderitAboutMetadata.licenseURL.absoluteString == "https://github.com/Lcc1ccl/Folderit/blob/main/LICENSE")
     }
 
     @Test func pictureRowSelectionWrapsInBothDirections() {
@@ -86,6 +96,19 @@ struct SettingsWindowStateTests {
         #expect(SettingsPictureRowSelection.wrapped(in: options, from: .dark, offset: 1) == .system)
         #expect(SettingsPictureRowSelection.wrapped(in: options, from: .system, offset: -1) == .dark)
         #expect(SettingsPictureRowSelection.wrapped(in: [FolderitAppearance](), from: .system, offset: 1) == nil)
+    }
+
+    @Test func wideGuideFitsTheDisplayAfterRestoringAnOldWindowFrame() {
+        let screen = CGRect(x: 0, y: 40, width: 1440, height: 860)
+        let initialFrame = SettingsWindowController.onboardingFrame(in: screen, near: nil)
+        #expect(initialFrame == CGRect(x: 160, y: 155, width: 1120, height: 630))
+
+        let oldFrame = CGRect(x: 800, y: 240, width: 640, height: 568)
+        let restored = SettingsWindowController.onboardingFrame(in: screen, near: oldFrame)
+        #expect(restored == CGRect(x: 320, y: 178, width: 1120, height: 630))
+
+        let smallerScreen = CGRect(x: -1024, y: 35, width: 1024, height: 595)
+        #expect(SettingsWindowController.onboardingFrame(in: smallerScreen, near: oldFrame) == smallerScreen)
     }
 
     @Test func fitSettingsContentSizeKeepsTopEdgeAnchoredAndClampsHeight() {
@@ -157,8 +180,8 @@ struct SettingsWindowStateTests {
             #expect(height >= 150 && height <= 640, "Section \(section) measured height \(height)")
         }
 
-        if let generalHeight = measuredHeights[.general], let permissionsHeight = measuredHeights[.permissions] {
-            #expect(generalHeight > permissionsHeight, "General (\(generalHeight)) should be taller than Permissions (\(permissionsHeight))")
+        if let navigationHeight = measuredHeights[.navigation], let permissionsHeight = measuredHeights[.permissions] {
+            #expect(navigationHeight > permissionsHeight, "Navigation (\(navigationHeight)) should be taller than Permissions (\(permissionsHeight))")
         }
     }
 }

@@ -7,12 +7,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let event = NSAppleEventManager.shared().currentAppleEvent
-        let loginLaunch = event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
-        bootstrap.start(launchedAtLogin: loginLaunch)
+        bootstrap.start(inBackground: Self.isBackgroundLaunch(event: event, arguments: CommandLine.arguments))
+    }
+
+    static func isBackgroundLaunch(event: NSAppleEventDescriptor?, arguments: [String]) -> Bool {
+        arguments.dropFirst().contains("--background")
+            || event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        bootstrap.refreshWhenActive()
+        bootstrap.didBecomeActive()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

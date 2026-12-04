@@ -23,10 +23,7 @@ struct PermissionsSettingsSection: View {
 
             if let permission = state.permission, permission != .allGranted {
                 Section {
-                    DisclosureGroup(language.text("settings.permissionHelp"), isExpanded: $state.showsHelp) {
-                        PermissionHelpContent(state: state, act: act)
-                            .padding(.top, 6)
-                    }
+                    PermissionHelpDisclosure(state: state, act: act)
                 }
             }
         }
@@ -41,44 +38,32 @@ struct OnboardingPermissionSection: View {
     private var language: FolderitLanguage { state.language }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(language.text("settings.permissions"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                PermissionRefreshButton(state: state, act: act)
-            }
-
+        let card = RoundedRectangle(cornerRadius: 14)
+        VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 0) {
                 PermissionRowContent(state: state, kind: .accessibility, isSetup: true, act: act)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                Divider().padding(.leading, 14)
+                    .padding(14)
+                Divider().padding(.leading, 56)
                 PermissionRowContent(state: state, kind: .automation, isSetup: true, act: act)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .padding(14)
             }
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(
-                                contrast == .increased ? Color(nsColor: .separatorColor) : Color.primary.opacity(0.08),
-                                lineWidth: 1
-                            )
-                    )
-            )
+            .background(Color(nsColor: .controlBackgroundColor), in: card)
+            .overlay {
+                card.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.38 : 0.12))
+                    .allowsHitTesting(false)
+            }
 
-            if let permission = state.permission, permission != .allGranted {
-                DisclosureGroup(language.text("settings.permissionHelp"), isExpanded: $state.showsHelp) {
-                    PermissionHelpContent(state: state, act: act)
-                        .padding(.top, 6)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let permission = state.permission, permission != .allGranted {
+                    PermissionHelpDisclosure(state: state, act: act)
+                        .font(.callout)
+                } else {
+                    Spacer(minLength: 0)
                 }
-                .font(.callout)
-                .padding(.top, 2)
+                PermissionRefreshButton(state: state, act: act)
+                    .fixedSize()
             }
+            .padding(.horizontal, 4)
         }
     }
 }
@@ -104,7 +89,11 @@ private struct PermissionRefreshButton: View {
             Label(refreshTitle, systemImage: "arrow.clockwise")
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(state.refreshStatus == .refreshing ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+        .foregroundStyle(
+            state.refreshStatus == .refreshing
+                ? AnyShapeStyle(.secondary)
+                : AnyShapeStyle(Color(nsColor: FolderitPalette.accentText))
+        )
         .controlSize(.small)
         .disabled(state.refreshStatus == .refreshing || state.isRequestingFinder)
         .accessibilityLabel(language.text("settings.recheckPermissions"))
@@ -124,6 +113,16 @@ private struct PermissionRowContent: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
+            if isSetup {
+                let accent = Color(nsColor: FolderitPalette.accent)
+                Image(systemName: isAccessibility ? "accessibility" : "folder")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                    .foregroundStyle(accent)
+                    .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
+            }
+
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(isAccessibility ? language.text("settings.accessibility") : language.text("settings.finderAutomation"))
@@ -140,7 +139,7 @@ private struct PermissionRowContent: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Spacer(minLength: 12)
+            Spacer(minLength: isSetup ? 0 : 12)
 
             control
         }
@@ -187,7 +186,7 @@ private struct PermissionRowContent: View {
 
                 if isSetup {
                     button
-                        .primaryNativeButton()
+                        .buttonStyle(GuidePrimaryButtonStyle())
                         .keyboardShortcut(.defaultAction)
                 } else {
                     button.buttonStyle(.borderedProminent)
@@ -219,14 +218,42 @@ private struct PermissionRowContent: View {
         }
     }
 
-    @ViewBuilder
     private func finderButton(_ title: String, action: SettingsAction) -> some View {
-        let button = Button(title) { act(action) }
+        Button(title) { act(action) }
+            .buttonStyle(.bordered)
             .accessibilityIdentifier("settings.automation")
-        if isSetup {
-            button.secondaryNativeButton()
-        } else {
-            button.buttonStyle(.bordered)
+    }
+}
+
+private struct PermissionHelpDisclosure: View {
+    @Bindable var state: SettingsWindowState
+    let act: (SettingsAction) -> Void
+
+    var body: some View {
+        let title = state.language.text("settings.permissionHelp")
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                state.showsHelp.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: state.showsHelp ? "chevron.down" : "chevron.forward")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(state.showsHelp ? .isSelected : [])
+            .accessibilityIdentifier("settings.permissionHelp")
+
+            if state.showsHelp {
+                PermissionHelpContent(state: state, act: act)
+            }
         }
     }
 }

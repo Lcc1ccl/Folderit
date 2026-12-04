@@ -6,6 +6,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case navigation
     case appearance
     case permissions
+    case about
 
     var id: Self { self }
 
@@ -15,6 +16,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .navigation: "magnifyingglass"
         case .appearance: "paintpalette"
         case .permissions: "lock.shield"
+        case .about: "info.circle"
         }
     }
 
@@ -36,6 +38,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .navigation: language.text("settings.tab.navigation")
         case .appearance: language.text("settings.appearance")
         case .permissions: language.text("settings.tab.permissions")
+        case .about: language.text("settings.tab.about")
         }
     }
 }

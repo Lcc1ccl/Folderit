@@ -27,57 +27,40 @@ struct SetupMasthead: View {
 
         func title(in language: FolderitLanguage) -> String {
             switch self {
-            case .setup: language.text("guide.setupTitle")
+            case .setup: language.text("settings.permissions")
             case .navigation: language.text("guide.navigationTitle")
             case .search: language.text("guide.searchTitle")
             }
         }
 
-        func detail(in language: FolderitLanguage) -> String {
+        func detail(in language: FolderitLanguage) -> String? {
             switch self {
-            case .setup: language.text("guide.setupDetail")
+            case .setup: nil
             case .navigation: language.text("guide.navigationDetail")
             case .search: language.text("guide.searchDetail")
             }
         }
     }
 
-    let mode: Mode
-    let playback: GuidePlayback
-    var glassTransparency: Double = 0.65
-    let language: FolderitLanguage
-    @State private var compact = false
+    let title: String
+    var detail: String?
 
     var body: some View {
-        let layout =
-            compact
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
-            : AnyLayout(HStackLayout(spacing: 22))
-        layout {
-            introduction.frame(maxWidth: .infinity, alignment: .leading)
-            SetupFlowDemo(playback: playback, glassTransparency: glassTransparency, language: language)
-                .frame(minWidth: compact ? 0 : 376, maxWidth: compact ? .infinity : 376)
-        }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width < 630
-        } action: {
-            compact = $0
-        }
-    }
-
-    private var introduction: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(mode.title(in: language))
-                .font(.system(size: 27, weight: .semibold))
+        VStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 34, weight: .semibold))
+                .tracking(-0.9)
                 .accessibilityAddTraits(.isHeader)
-            Text(mode.detail(in: language))
-                .font(.system(size: 13))
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(.secondary)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+            }
         }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 460)
         .contentTransition(.opacity)
     }
 }
