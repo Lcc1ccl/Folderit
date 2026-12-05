@@ -13,14 +13,27 @@
   <a href="https://github.com/Lcc1ccl/Folderit/issues">反馈问题</a>
 </p>
 
+## 打开面板定位
+
+在 Finder 打开 `Assets` 后，浏览器的文件面板从 `Downloads` 自动跳到 `Assets`。随后可用浮窗搜索其他目录。
+
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/folderit-demo-still.png">
-    <img src="docs/images/folderit-demo.gif" width="640" alt="Folderit 的搜索框在 macOS 打开面板上方展开，找到示例文件 Folderit Demo Cover.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="scripts/resources/Guide/stage-2.png">
+    <img src="docs/images/finder-to-panel.webp" width="760" alt="浏览器的打开面板从 Downloads 自动跳到 Finder 正在显示的 Assets 目录。">
   </picture>
 </p>
 
-刚在 Finder 里看完一组照片？切到浏览器上传时，Folderit 会把系统文件面板带到同一个文件夹。你可以直接选照片，或在面板旁搜索文件名。
+## Finder 文件夹内搜索
+
+在 Finder 的文件列表中直接键入 `poster-web`，按回车在当前文件夹选中 `poster-web.png`。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="scripts/resources/Guide/finder-completed.png">
+    <img src="docs/images/finder-search.webp" width="760" alt="在 Finder 的文件列表直接输入 poster-web，按回车选中 poster-web.png。">
+  </picture>
+</p>
 
 ## 功能
 
